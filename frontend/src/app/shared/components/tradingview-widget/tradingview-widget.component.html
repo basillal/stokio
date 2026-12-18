@@ -1,0 +1,5 @@
+<div class="tv-widget-wrap" [class.fill]="fillContainer" [style.height.px]="fillContainer ? null : height">
+  <div #tvContainer class="tv-widget-host"></div>
+  <div class="tv-widget-error" *ngIf="loadError">{{ loadError }}</div>
+</div>
+

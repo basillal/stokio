@@ -4,12 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { StockDetailModalComponent } from './components/stock-detail-modal/stock-detail-modal.component';
 import { TvChartPaneComponent } from '../features/scanner/components/tv-chart-pane/tv-chart-pane.component';
 import { MultiChartWorkspaceComponent } from './components/multi-chart-workspace/multi-chart-workspace.component';
+import { TradingViewWidgetComponent } from './components/tradingview-widget/tradingview-widget.component';
 
 @NgModule({
   declarations: [
     StockDetailModalComponent,
     TvChartPaneComponent,
-    MultiChartWorkspaceComponent
+    MultiChartWorkspaceComponent,
+    TradingViewWidgetComponent
   ],
   imports: [CommonModule, FormsModule],
   exports: [
@@ -17,7 +19,8 @@ import { MultiChartWorkspaceComponent } from './components/multi-chart-workspace
     FormsModule,
     StockDetailModalComponent,
     TvChartPaneComponent,
-    MultiChartWorkspaceComponent
+    MultiChartWorkspaceComponent,
+    TradingViewWidgetComponent
   ]
 })
 export class SharedModule {}

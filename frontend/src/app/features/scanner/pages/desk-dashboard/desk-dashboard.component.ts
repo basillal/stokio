@@ -1,8 +1,8 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { SetupCategory, StockAnalysis } from '../../../../core/models/stock.models';
-import { ScanStateService, TradingMode } from '../../../../core/services/scan-state.service';
+import { SetupCategory, SetupType, StockAnalysis } from '../../../../core/models/stock.models';
+import { OptionTradePlan, ScanStateService, TradingMode } from '../../../../core/services/scan-state.service';
 
 @Component({
   selector: 'app-desk-dashboard',
@@ -15,6 +15,8 @@ export class DeskDashboardComponent implements OnInit, OnDestroy {
   results$ = this.scanState.results$;
   progress$ = this.scanState.progress$;
   isScanning$ = this.scanState.isScanning$;
+  activeFilter: 'all' | 'going_breakout' | 'prime' = 'all';
+  selectedOptionSymbol = '^NSEI';
 
   private routeSub?: Subscription;
 
@@ -89,12 +91,56 @@ export class DeskDashboardComponent implements OnInit, OnDestroy {
     return list.filter((s) => s.indicators.volume_ratio >= 1.2).length;
   }
 
+  setFilter(filter: 'all' | 'going_breakout' | 'prime'): void {
+    this.activeFilter = filter;
+  }
+
+  isGoingBreakout(s: StockAnalysis): boolean {
+    if (s.setup_type === SetupType.BREAKOUT) return true;
+    const room = s.indicators.room_to_resistance_pct;
+    return (
+      room >= 0 &&
+      room <= 4.0 &&
+      s.indicators.price >= s.indicators.ema_20 &&
+      s.indicators.rsi >= 50
+    );
+  }
+
+  countGoingBreakout(list: StockAnalysis[]): number {
+    return list.filter((s) => this.isGoingBreakout(s)).length;
+  }
+
+  getFilteredResults(list: StockAnalysis[]): StockAnalysis[] {
+    if (this.activeFilter === 'going_breakout') {
+      return list
+        .filter((s) => this.isGoingBreakout(s))
+        .sort((a, b) => a.indicators.room_to_resistance_pct - b.indicators.room_to_resistance_pct || b.score - a.score);
+    }
+    if (this.activeFilter === 'prime') {
+      return list.filter((s) => s.category === SetupCategory.PRIME_BUY);
+    }
+    return list;
+  }
+
   getOptionBias(stock: StockAnalysis) {
     return this.scanState.getOptionBias(stock);
   }
 
   getAtmStrike(price: number): number {
     return this.scanState.getAtmStrike(price);
+  }
+
+  selectOptionIndex(stock: StockAnalysis): void {
+    this.selectedOptionSymbol = stock.symbol;
+  }
+
+  getActiveOptionPlan(list: StockAnalysis[]): OptionTradePlan | null {
+    if (!list.length) return null;
+    const match =
+      list.find((s) => s.symbol === this.selectedOptionSymbol) ||
+      list.find((s) => s.symbol === '^NSEI') ||
+      list[0];
+    return match ? this.scanState.getOptionTradePlan(match) : null;
   }
 }
 

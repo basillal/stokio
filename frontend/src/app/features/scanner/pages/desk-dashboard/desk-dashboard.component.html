@@ -93,14 +93,132 @@
       </section>
 
       <!-- Mode-Specific Top Setups Preview -->
+      <section class="card option-plan-card" *ngIf="mode === 'options' && getActiveOptionPlan(list) as plan">
+        <div class="option-plan-header">
+          <div>
+            <span class="section-label">DEFAULT INDEX OPTION PLAN · CE vs PE</span>
+            <h3 class="option-plan-title">
+              {{ plan.name }} <span class="font-mono">({{ plan.symbol }})</span>
+              <span class="spot-pill font-mono">Spot ₹{{ plan.spotPrice }}</span>
+              <span class="atm-pill font-mono">ATM {{ plan.atmStrike }}</span>
+            </h3>
+          </div>
+          <div class="expiry-badges">
+            <span class="exp-badge">Weekly Expiry: <strong>{{ plan.weeklyExpiry }}</strong></span>
+            <span class="exp-badge">Monthly: <strong>{{ plan.monthlyExpiry }}</strong></span>
+          </div>
+        </div>
+
+        <div class="better-banner" [ngClass]="'side-' + plan.betterSide.toLowerCase()">
+          <div class="better-main">
+            <span class="better-tag">{{ plan.betterSide === 'WAIT' ? 'WAIT' : 'BETTER CHOICE: ' + plan.betterSide }}</span>
+            <strong>{{ plan.betterTitle }}</strong>
+          </div>
+          <p class="better-reason">{{ plan.betterReason }}</p>
+        </div>
+
+        <div class="ce-pe-grid">
+          <!-- CE CARD -->
+          <div class="side-card ce-card" [class.recommended]="plan.betterSide === 'CE'">
+            <div class="side-card-top">
+              <div class="side-title">
+                <span class="side-badge ce">CE · CALL OPTION</span>
+                <strong class="font-mono">{{ plan.ce.strike }} CE</strong>
+              </div>
+              <span class="better-chip" *ngIf="plan.betterSide === 'CE'">★ BETTER</span>
+            </div>
+            <div class="side-rows">
+              <div class="side-row">
+                <span class="row-lbl">When to Buy</span>
+                <span class="row-val">{{ plan.ce.buyWhen }}</span>
+              </div>
+              <div class="side-row">
+                <span class="row-lbl">When to Sell (Targets)</span>
+                <span class="row-val font-mono text-success">T1 ₹{{ plan.ce.sellTarget1 }} · T2 ₹{{ plan.ce.sellTarget2 }}</span>
+              </div>
+              <div class="side-row">
+                <span class="row-lbl">Stop Loss</span>
+                <span class="row-val font-mono text-danger">₹{{ plan.ce.stopLoss }}</span>
+              </div>
+              <div class="side-row">
+                <span class="row-lbl">Est. Option Move</span>
+                <span class="row-val font-mono">±{{ plan.ce.estMovePts }} pts ({{ plan.ce.why }})</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PE CARD -->
+          <div class="side-card pe-card" [class.recommended]="plan.betterSide === 'PE'">
+            <div class="side-card-top">
+              <div class="side-title">
+                <span class="side-badge pe">PE · PUT OPTION</span>
+                <strong class="font-mono">{{ plan.pe.strike }} PE</strong>
+              </div>
+              <span class="better-chip" *ngIf="plan.betterSide === 'PE'">★ BETTER</span>
+            </div>
+            <div class="side-rows">
+              <div class="side-row">
+                <span class="row-lbl">When to Buy</span>
+                <span class="row-val">{{ plan.pe.buyWhen }}</span>
+              </div>
+              <div class="side-row">
+                <span class="row-lbl">When to Sell (Targets)</span>
+                <span class="row-val font-mono text-success">T1 ₹{{ plan.pe.sellTarget1 }} · T2 ₹{{ plan.pe.sellTarget2 }}</span>
+              </div>
+              <div class="side-row">
+                <span class="row-lbl">Stop Loss</span>
+                <span class="row-val font-mono text-danger">₹{{ plan.pe.stopLoss }}</span>
+              </div>
+              <div class="side-row">
+                <span class="row-lbl">Est. Option Move</span>
+                <span class="row-val font-mono">±{{ plan.pe.estMovePts }} pts ({{ plan.pe.why }})</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="table-wrap" *ngIf="list.length > 0; else emptyDash">
+        <ng-container *ngIf="getFilteredResults(list) as filteredList">
         <div class="table-header-bar">
-          <span class="section-label">TOP {{ getModeLabel(mode) | uppercase }} SETUPS</span>
-          <a [routerLink]="['/', mode, 'scanner']" class="link-btn">View All ({{ list.length }}) →</a>
+          <div class="table-header-left">
+            <span class="section-label">TOP {{ getModeLabel(mode) | uppercase }} SETUPS</span>
+            <div class="dash-filter-pills">
+              <button
+                type="button"
+                class="dash-filter-btn"
+                [class.active]="activeFilter === 'all'"
+                (click)="setFilter('all')"
+              >
+                All ({{ list.length }})
+              </button>
+              <button
+                type="button"
+                class="dash-filter-btn breakout-pill"
+                [class.active]="activeFilter === 'going_breakout'"
+                (click)="setFilter('going_breakout')"
+              >
+                Going to Break Out ({{ countGoingBreakout(list) }})
+              </button>
+              <button
+                type="button"
+                class="dash-filter-btn"
+                [class.active]="activeFilter === 'prime'"
+                (click)="setFilter('prime')"
+              >
+                Prime Buys ({{ countPrime(list) }})
+              </button>
+            </div>
+          </div>
+          <a [routerLink]="['/', mode, 'scanner']" class="link-btn">View All ({{ filteredList.length }}) →</a>
+        </div>
+
+        <div class="empty-filter-msg" *ngIf="filteredList.length === 0">
+          No setups match this filter right now. Try switching to <strong>All</strong> or running a fresh scan.
         </div>
 
         <!-- SWING TABLE -->
-        <table class="stokio-table" *ngIf="mode === 'swing'">
+        <table class="stokio-table" *ngIf="mode === 'swing' && filteredList.length > 0">
           <thead>
             <tr>
               <th>Symbol</th>
@@ -115,7 +233,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let s of list.slice(0, 6)" (click)="openDetail(s)">
+            <tr *ngFor="let s of filteredList.slice(0, 6)" (click)="openDetail(s)">
               <td>
                 <div class="symbol-cell">
                   <span class="sym font-mono">{{ s.symbol }}</span>
@@ -135,7 +253,7 @@
         </table>
 
         <!-- INTRADAY TABLE -->
-        <table class="stokio-table" *ngIf="mode === 'intraday'">
+        <table class="stokio-table" *ngIf="mode === 'intraday' && filteredList.length > 0">
           <thead>
             <tr>
               <th>Symbol</th>
@@ -150,7 +268,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let s of list.slice(0, 6)" (click)="openDetail(s)">
+            <tr *ngFor="let s of filteredList.slice(0, 6)" (click)="openDetail(s)">
               <td>
                 <div class="symbol-cell">
                   <span class="sym font-mono">{{ s.symbol }}</span>
@@ -170,7 +288,7 @@
         </table>
 
         <!-- OPTION TRADE TABLE -->
-        <table class="stokio-table" *ngIf="mode === 'options'">
+        <table class="stokio-table" *ngIf="mode === 'options' && filteredList.length > 0">
           <thead>
             <tr>
               <th>Index</th>
@@ -184,7 +302,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let s of list.slice(0, 6)" (click)="openDetail(s)">
+            <tr *ngFor="let s of filteredList.slice(0, 6)" (click)="selectOptionIndex(s); openDetail(s)">
               <td>
                 <div class="symbol-cell">
                   <span class="sym font-mono">{{ s.symbol }}</span>
@@ -201,6 +319,7 @@
             </tr>
           </tbody>
         </table>
+        </ng-container>
       </section>
 
       <ng-template #emptyDash>

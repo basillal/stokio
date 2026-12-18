@@ -1,34 +1,41 @@
-.modal-overlay {
+.stock-fullpage {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(2px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1100;
-  padding: 16px;
-}
-
-.modal-card {
-  background: #ffffff;
-  border: 1px solid #F3F4F6;
-  border-radius: 16px;
-  width: 100%;
-  max-width: 680px;
-  max-height: 85dvh;
+  z-index: 1000;
+  background: var(--bg-page);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
 }
 
-.modal-header {
+.fullpage-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.fullpage-header {
+  background: #ffffff;
+  border-bottom: 1px solid var(--border-color);
+  padding: 10px 18px;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  padding: 16px 24px;
-  border-bottom: 1px solid #F3F4F6;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
 
   .symbol-row {
     display: flex;
@@ -38,15 +45,14 @@
 
   h2 {
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 700;
     color: var(--text-main);
   }
 
   .company-name {
     display: block;
-    font-size: 12px;
+    font-size: 11px;
     color: var(--text-muted);
-    margin-top: 2px;
   }
 
   .header-actions {
@@ -54,64 +60,64 @@
     align-items: center;
     gap: 8px;
   }
+}
 
-  .close-btn {
-    width: 24px;
-    height: 24px;
-    border-radius: 9999px;
-    border: none;
-    background: transparent;
-    color: var(--text-dim);
-    cursor: pointer;
-    font-size: 13px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s ease;
+.fullpage-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 350px;
+  gap: 14px;
+  padding: 14px 16px;
+  overflow: hidden;
 
-    &:hover {
-      background: #F3F4F6;
-      color: var(--text-main);
-    }
+  @media (max-width: 1024px) {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
   }
 }
 
-.modal-body {
-  padding: 18px 24px;
+.split-chart-col {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.split-details-col {
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 14px 16px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
 .metrics-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-bottom: 18px;
-
-  @media (max-width: 600px) {
-    grid-template-columns: repeat(2, 1fr);
-  }
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .metric-box {
   background: var(--bg-table-head);
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 
   .label {
-    font-size: 10px;
+    font-size: 9.5px;
     color: var(--text-muted);
-    font-weight: 500;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
 
   .val {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
   }
 }
@@ -122,45 +128,41 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-section);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .tech-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
-  margin-bottom: 18px;
-
-  @media (max-width: 640px) {
-    grid-template-columns: repeat(2, 1fr);
-  }
+  margin-bottom: 16px;
 }
 
 .tech-item {
   border: 1px solid var(--border-color);
   background: var(--bg-table-head);
   border-radius: 8px;
-  padding: 8px 10px;
+  padding: 7px 10px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
+  font-size: 11.5px;
 
   .dim {
-    font-size: 10px;
+    font-size: 9.5px;
     color: var(--text-muted);
   }
 }
 
-.insights-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
+.insights-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .setup-box {
   border-radius: 8px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 1px solid var(--border-color);
 
   &.strengths {
@@ -183,7 +185,7 @@
       display: flex;
       align-items: flex-start;
       gap: 6px;
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--text-secondary);
       line-height: 1.4;
 

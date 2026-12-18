@@ -2,15 +2,43 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject, Subscription } from 'rxjs';
 import {
   RegimeAnalysis,
+  RiskRating,
   ScanProgress,
   ScanSummary,
   SetupCategory,
+  SetupType,
   StockAnalysis,
   UniverseStock
 } from '../models/stock.models';
 import { ScanEvent, ScannerService } from './scanner.service';
 
 export type TradingMode = 'swing' | 'intraday' | 'options';
+
+export interface OptionSidePlan {
+  strike: number;
+  side: 'CE' | 'PE';
+  score: number;
+  buyWhen: string;
+  sellTarget1: number;
+  sellTarget2: number;
+  stopLoss: number;
+  estMovePts: number;
+  why: string;
+}
+
+export interface OptionTradePlan {
+  symbol: string;
+  name: string;
+  spotPrice: number;
+  atmStrike: number;
+  weeklyExpiry: string;
+  monthlyExpiry: string;
+  betterSide: 'CE' | 'PE' | 'WAIT';
+  betterTitle: string;
+  betterReason: string;
+  ce: OptionSidePlan;
+  pe: OptionSidePlan;
+}
 
 export const OPTION_INDICES = [
   'NIFTY_50',
@@ -62,13 +90,7 @@ export class ScanStateService {
   ]);
   private selectedIndicesSubject = new BehaviorSubject<string[]>(['NIFTY_50']);
   private optionIndicesSubject = new BehaviorSubject<string[]>(OPTION_INDICES);
-  private selectedOptionIndicesSubject = new BehaviorSubject<string[]>([
-    'NIFTY_50',
-    'BANK_NIFTY',
-    'FINNIFTY',
-    'MIDCPNIFTY',
-    'SENSEX'
-  ]);
+  private selectedOptionIndicesSubject = new BehaviorSubject<string[]>(['NIFTY_50']);
   private resultsByMode: Record<TradingMode, StockAnalysis[]> = {
     swing: [],
     intraday: [],
@@ -195,6 +217,9 @@ export class ScanStateService {
       this.activeModeSubject.next(mode);
       this.resultsSubject.next([...this.resultsByMode[mode]]);
       this.summarySubject.next(this.summaryByMode[mode]);
+    }
+    if (mode === 'options' && this.resultsByMode.options.length === 0 && !this.isScanningSubject.value) {
+      this.startScan('options');
     }
   }
 
@@ -374,7 +399,11 @@ export class ScanStateService {
   getOptionSetups(results: StockAnalysis[]): StockAnalysis[] {
     return results
       .filter((s) => this.isIndexSymbol(s.symbol))
-      .sort((a, b) => b.score - a.score);
+      .sort((a, b) => {
+        if (a.symbol === '^NSEI' && b.symbol !== '^NSEI') return -1;
+        if (b.symbol === '^NSEI' && a.symbol !== '^NSEI') return 1;
+        return b.score - a.score;
+      });
   }
 
   getAtmStrike(price: number): number {
@@ -392,6 +421,145 @@ export class ScanStateService {
       return { label: 'BEARISH (BUY PE)', type: 'pe' };
     }
     return { label: 'NEUTRAL / SPREAD', type: 'neutral' };
+  }
+
+  getOptionTradePlan(stock: StockAnalysis): OptionTradePlan {
+    const ind = stock.indicators;
+    const price = ind.price || 0;
+    const atr = ind.atr > 0 ? ind.atr : Math.max(price * 0.006, 20);
+    const atm = this.getAtmStrike(price);
+    const sup = ind.support_20d > 0 ? ind.support_20d : Number((price - atr * 1.4).toFixed(2));
+    const res = ind.resistance_20d > 0 ? ind.resistance_20d : Number((price + atr * 1.4).toFixed(2));
+
+    // Score CE vs PE based on trend, momentum, and setup
+    let ceScore = 0;
+    let peScore = 0;
+
+    if (price > ind.ema_20) ceScore += 2;
+    else if (price < ind.ema_20) peScore += 2;
+
+    if (ind.ema_20 > ind.ema_50) ceScore += 1.5;
+    else if (ind.ema_20 < ind.ema_50) peScore += 1.5;
+
+    if (ind.rsi >= 55) ceScore += 2;
+    else if (ind.rsi >= 50) ceScore += 1;
+    else if (ind.rsi <= 45) peScore += 2;
+    else if (ind.rsi < 50) peScore += 1;
+
+    if (ind.macd_hist > 0) ceScore += 1.5;
+    else if (ind.macd_hist < 0) peScore += 1.5;
+
+    if (stock.setup_type === SetupType.BREAKOUT || stock.category === SetupCategory.PRIME_BUY) {
+      ceScore += 1.5;
+    }
+
+    const ceEntryTrigger = Number(Math.max(price, ind.ema_20).toFixed(2));
+    const ceTarget1 =
+      stock.trade_levels.target_1 > price
+        ? stock.trade_levels.target_1
+        : Number((price + atr * 1.5).toFixed(2));
+    const ceTarget2 =
+      stock.trade_levels.target_2 > ceTarget1
+        ? stock.trade_levels.target_2
+        : Number((price + atr * 2.5).toFixed(2));
+    const ceSL =
+      stock.trade_levels.stop_loss > 0 && stock.trade_levels.stop_loss < price
+        ? stock.trade_levels.stop_loss
+        : Number((price - atr * 1.0).toFixed(2));
+
+    const peEntryTrigger = Number(Math.min(price, ind.ema_20).toFixed(2));
+    const peTarget1 = Number((price - atr * 1.5).toFixed(2));
+    const peTarget2 = Number((price - atr * 2.5).toFixed(2));
+    const peSL = Number((Math.max(price, ind.ema_20) + atr * 0.85).toFixed(2));
+    const estMovePts = Math.round(atr * 0.5);
+
+    let betterSide: 'CE' | 'PE' | 'WAIT' = 'WAIT';
+    let betterTitle = 'WAIT — Rangebound (Watch Breakout / Breakdown)';
+    let betterReason = `Spot ₹${price} is consolidating between Support ₹${sup} and Resistance ₹${res}. Buy CE above ₹${res} or PE below ₹${sup}.`;
+
+    if (ceScore - peScore >= 1.5) {
+      betterSide = 'CE';
+      betterTitle = `BUY ${atm} CE (Call) is Better`;
+      betterReason = `Bullish structure: Spot above 20 EMA (₹${ind.ema_20}), RSI ${ind.rsi}, upside toward ₹${ceTarget1}–₹${ceTarget2}.`;
+    } else if (peScore - ceScore >= 1.5) {
+      betterSide = 'PE';
+      betterTitle = `BUY ${atm} PE (Put) is Better`;
+      betterReason = `Bearish pressure: Spot below 20 EMA (₹${ind.ema_20}), RSI ${ind.rsi}, downside toward ₹${peTarget1}–₹${peTarget2}.`;
+    }
+
+    const { weeklyExpiry, monthlyExpiry } = this.computeOptionExpiries();
+
+    return {
+      symbol: stock.symbol,
+      name: stock.company_name,
+      spotPrice: price,
+      atmStrike: atm,
+      weeklyExpiry,
+      monthlyExpiry,
+      betterSide,
+      betterTitle,
+      betterReason,
+      ce: {
+        strike: atm,
+        side: 'CE',
+        score: Number(ceScore.toFixed(1)),
+        buyWhen: `Buy ${atm} CE if spot holds above ₹${ceEntryTrigger} (or breaks ₹${res})`,
+        sellTarget1: ceTarget1,
+        sellTarget2: ceTarget2,
+        stopLoss: ceSL,
+        estMovePts,
+        why:
+          price >= ind.ema_20
+            ? `Above 20 EMA (₹${ind.ema_20}), RSI ${ind.rsi}`
+            : `Needs reclaim above 20 EMA (₹${ind.ema_20}) first`
+      },
+      pe: {
+        strike: atm,
+        side: 'PE',
+        score: Number(peScore.toFixed(1)),
+        buyWhen: `Buy ${atm} PE if spot breaks below ₹${peEntryTrigger} (or ₹${sup})`,
+        sellTarget1: peTarget1,
+        sellTarget2: peTarget2,
+        stopLoss: peSL,
+        estMovePts,
+        why:
+          price < ind.ema_20
+            ? `Below 20 EMA (₹${ind.ema_20}), RSI ${ind.rsi}`
+            : `Only active if spot rejects & breaks ₹${sup}`
+      }
+    };
+  }
+
+  private computeOptionExpiries(): { weeklyExpiry: string; monthlyExpiry: string } {
+    const now = new Date();
+    // Next Thursday (day 4)
+    const day = now.getDay();
+    let daysUntilThu = (4 - day + 7) % 7;
+    if (daysUntilThu === 0 && now.getHours() >= 15) {
+      daysUntilThu = 7;
+    }
+    const weekly = new Date(now);
+    weekly.setDate(now.getDate() + daysUntilThu);
+
+    // Last Thursday of current (or next) month
+    const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    const offset = (lastDayOfMonth.getDay() - 4 + 7) % 7;
+    let monthly = new Date(lastDayOfMonth);
+    monthly.setDate(lastDayOfMonth.getDate() - offset);
+    if (monthly < now) {
+      const nextMonthEnd = new Date(now.getFullYear(), now.getMonth() + 2, 0);
+      const nextOffset = (nextMonthEnd.getDay() - 4 + 7) % 7;
+      monthly = new Date(nextMonthEnd);
+      monthly.setDate(nextMonthEnd.getDate() - nextOffset);
+    }
+
+    const fmt = (d: Date) =>
+      d.toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
+    const daysLeft = Math.max(0, daysUntilThu);
+    return {
+      weeklyExpiry: `${fmt(weekly)} (${daysLeft === 0 ? 'Today' : daysLeft + 'd left'})`,
+      monthlyExpiry: fmt(monthly)
+    };
   }
 
   private loadWatchlistFromStorage(): string[] {

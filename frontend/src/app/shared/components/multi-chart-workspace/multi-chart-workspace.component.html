@@ -1,4 +1,4 @@
-<!-- EMBEDDED NORMAL WORKSPACE -->
+<!-- EMBEDDED WORKSPACE -->
 <div class="workspace-embedded" *ngIf="!isFullscreen">
   <!-- Compact Controls Bar -->
   <div class="card controls-card">
@@ -32,6 +32,19 @@
           </button>
         </div>
 
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          *ngIf="layoutMode === 'four'"
+          [class.sync-active]="syncZoom"
+          (click)="toggleSyncZoom()">
+          {{ syncZoom ? 'Sync Zoom: ON' : 'Sync Zoom: OFF' }}
+        </button>
+
+        <button type="button" class="btn btn-outline btn-sm" (click)="openOnTradingView()" title="NSE/BSE symbols require TradingView.com directly">
+          Open on TradingView ↗
+        </button>
+
         <button type="button" class="btn btn-outline btn-sm" (click)="toggleFullscreen()">
           Full Screen
         </button>
@@ -41,17 +54,35 @@
 
   <!-- Single Chart (Normal View) -->
   <app-tv-chart-pane
+    *ngIf="layoutMode === 'normal'"
     [symbol]="activeSymbol"
     [interval]="singleInterval"
     [stock]="activeStock"
     [height]="normalHeight"
-    (intervalChange)="singleInterval = $event">
+    [sharedDrawings]="currentDrawings"
+    (intervalChange)="singleInterval = $event"
+    (drawingsChange)="onDrawingsChanged($event)">
   </app-tv-chart-pane>
+
+  <!-- Embedded 2×2 Split View (Keeps Right-Side Stock Details Visible) -->
+  <div class="embedded-grid-4" *ngIf="layoutMode === 'four'">
+    <app-tv-chart-pane
+      *ngFor="let idx of [0, 1, 2, 3]"
+      [symbol]="activeSymbol"
+      [interval]="paneIntervals[idx]"
+      [stock]="activeStock"
+      [height]="265"
+      [sharedDrawings]="currentDrawings"
+      (intervalChange)="updatePaneInterval(idx, $event)"
+      (timeRangeChanged)="onPaneRangeChanged(idx, $event)"
+      (drawingsChange)="onDrawingsChanged($event)">
+    </app-tv-chart-pane>
+  </div>
 </div>
 
-<!-- FULL-SCREEN WORKSPACE (ZERO GAPS, NO TALL HEADER, ONLY GRAPHS) -->
+<!-- FULL-SCREEN WORKSPACE (ZERO GAPS, ONLY GRAPHS) -->
 <div class="fullscreen-shell" *ngIf="isFullscreen">
-  <!-- Tiny Floating Control Pill (top-right, zero vertical space taken from charts) -->
+  <!-- Tiny Floating Control Pill -->
   <div class="floating-controls">
     <select
       class="fs-select font-mono"
@@ -101,7 +132,9 @@
         [stock]="activeStock"
         [fillContainer]="true"
         [compact]="true"
-        (intervalChange)="singleInterval = $event">
+        [sharedDrawings]="currentDrawings"
+        (intervalChange)="singleInterval = $event"
+        (drawingsChange)="onDrawingsChanged($event)">
       </app-tv-chart-pane>
     </div>
   </div>
@@ -115,10 +148,11 @@
         [stock]="activeStock"
         [fillContainer]="true"
         [compact]="true"
+        [sharedDrawings]="currentDrawings"
         (intervalChange)="updatePaneInterval(idx, $event)"
-        (timeRangeChanged)="onPaneRangeChanged(idx, $event)">
+        (timeRangeChanged)="onPaneRangeChanged(idx, $event)"
+        (drawingsChange)="onDrawingsChanged($event)">
       </app-tv-chart-pane>
     </div>
   </div>
 </div>
-
