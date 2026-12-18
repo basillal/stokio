@@ -1,0 +1,87 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h2>Market Regime &amp; Popular Indices</h2>
+      <p>Live NIFTY 50 macro regime and multi-timeframe TradingView charts for popular Indian indices</p>
+    </div>
+
+    <button class="btn btn-outline" (click)="refreshRegime()">Refresh Regime</button>
+  </div>
+
+  <!-- Common Multi-Chart Workspace (Normal + Full Screen + 2x2 Split + Sync Zoom) -->
+  <section class="charts-section">
+    <app-multi-chart-workspace
+      [symbolOptions]="popularIndices"
+      [activeSymbol]="selectedSymbol"
+      defaultInterval="5m"
+      [normalHeight]="380"
+      (symbolChange)="selectedSymbol = $event">
+    </app-multi-chart-workspace>
+  </section>
+
+  <!-- NIFTY 50 MACRO REGIME SUMMARY -->
+  <ng-container *ngIf="regime$ | async as regime; else loadingBlock">
+    <section class="card hero-card">
+      <div class="hero-top">
+        <span class="regime-badge" [ngClass]="regime.regime.toLowerCase()">
+          {{ regime.regime }} MARKET REGIME
+        </span>
+        <span class="nifty-val font-mono">NIFTY 50: ₹{{ regime.nifty_price }}</span>
+      </div>
+
+      <p class="summary-text">{{ regime.summary }}</p>
+      <div class="guidance-box">
+        <strong>Actionable Guidance:</strong> {{ regime.guidance }}
+      </div>
+    </section>
+
+    <section class="ema-grid">
+      <div class="card stat-card">
+        <span class="stat-label">20 EMA (Short-Term)</span>
+        <span class="stat-value font-mono">₹{{ regime.ema_20 }}</span>
+        <span
+          class="stat-diff"
+          [class.text-success]="regime.nifty_price >= regime.ema_20"
+          [class.text-danger]="regime.nifty_price < regime.ema_20">
+          {{ regime.nifty_price >= regime.ema_20 ? 'Price above 20 EMA' : 'Price below 20 EMA' }}
+        </span>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">50 EMA (Medium-Term)</span>
+        <span class="stat-value font-mono">₹{{ regime.ema_50 }}</span>
+        <span
+          class="stat-diff"
+          [class.text-success]="regime.nifty_price >= regime.ema_50"
+          [class.text-danger]="regime.nifty_price < regime.ema_50">
+          {{ regime.nifty_price >= regime.ema_50 ? 'Price above 50 EMA' : 'Price below 50 EMA' }}
+        </span>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">200 EMA (Long-Term)</span>
+        <span class="stat-value font-mono">₹{{ regime.ema_200 }}</span>
+        <span
+          class="stat-diff"
+          [class.text-success]="regime.nifty_price >= regime.ema_200"
+          [class.text-danger]="regime.nifty_price < regime.ema_200">
+          {{ regime.nifty_price >= regime.ema_200 ? 'Price above 200 EMA' : 'Price below 200 EMA' }}
+        </span>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">NIFTY RSI (14)</span>
+        <span class="stat-value font-mono">{{ regime.rsi }}</span>
+        <span class="stat-diff text-muted">
+          {{ regime.rsi >= 70 ? 'Overbought zone' : regime.rsi <= 35 ? 'Oversold zone' : 'Healthy momentum zone' }}
+        </span>
+      </div>
+    </section>
+  </ng-container>
+
+  <ng-template #loadingBlock>
+    <section class="card loading-card">
+      <p class="text-muted">Loading NIFTY 50 Market Regime...</p>
+    </section>
+  </ng-template>
+</div>

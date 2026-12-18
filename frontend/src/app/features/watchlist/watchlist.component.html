@@ -1,0 +1,105 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h2>Watchlist</h2>
+      <p>Track your preferred NSE stocks and compare them against latest quantitative scan results</p>
+    </div>
+
+    <form class="add-form" (ngSubmit)="addSymbol()">
+      <input
+        type="text"
+        class="symbol-input"
+        placeholder="Add NSE symbol (e.g. TATAMOTORS)"
+        name="newSymbol"
+        [(ngModel)]="newSymbol" />
+      <button type="submit" class="btn btn-primary">+ Add</button>
+    </form>
+  </div>
+
+  <ng-container *ngIf="watchlist$ | async as symbols">
+    <ng-container *ngIf="results$ | async as results">
+      <div class="table-wrap" *ngIf="symbols.length > 0">
+        <table class="stokio-table">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Status</th>
+              <th>Score</th>
+              <th>Price</th>
+              <th>Stop Loss</th>
+              <th>Target 1</th>
+              <th>R:R</th>
+              <th>RSI</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let sym of symbols"
+              (click)="findAnalysis(sym, results) && openStockDetail(findAnalysis(sym, results)!)">
+              <td>
+                <div class="sym-cell">
+                  <span class="sym font-mono">{{ sym }}</span>
+                  <span class="comp" *ngIf="findAnalysis(sym, results) as analysis">
+                    {{ analysis.company_name }}
+                  </span>
+                </div>
+              </td>
+
+              <ng-container *ngIf="findAnalysis(sym, results) as analysis; else noScanRow">
+                <td>
+                  <span class="badge" [ngClass]="analysis.category.toLowerCase()">
+                    {{ analysis.category.replace('_', ' ') }}
+                  </span>
+                </td>
+                <td class="font-mono font-bold">{{ analysis.score }}/10</td>
+                <td class="font-mono">₹{{ analysis.indicators.price }}</td>
+                <td class="font-mono text-danger">₹{{ analysis.trade_levels.stop_loss }}</td>
+                <td class="font-mono text-success">₹{{ analysis.trade_levels.target_1 }}</td>
+                <td class="font-mono font-bold">{{ analysis.trade_levels.risk_reward_ratio }}x</td>
+                <td class="font-mono">{{ analysis.indicators.rsi }}</td>
+                <td>
+                  <div class="row-actions">
+                    <button class="btn btn-outline btn-sm" (click)="openStockDetail(analysis); $event.stopPropagation()">
+                      Inspect
+                    </button>
+                    <button class="btn btn-outline btn-sm" (click)="removeSymbol(sym); $event.stopPropagation()">
+                      Remove
+                    </button>
+                  </div>
+                </td>
+              </ng-container>
+
+              <ng-template #noScanRow>
+                <td colspan="7" class="text-muted">
+                  Not in current scan results — run a scan on NIFTY indices to populate metrics
+                </td>
+                <td>
+                  <button class="btn btn-outline btn-sm" (click)="removeSymbol(sym); $event.stopPropagation()">
+                    Remove
+                  </button>
+                </td>
+              </ng-template>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <section class="card empty-card" *ngIf="symbols.length === 0">
+        <h3>Your Watchlist is Empty</h3>
+        <p>Add an NSE ticker symbol above to monitor its technical setups.</p>
+      </section>
+
+      <div class="scan-hint" *ngIf="results.length === 0 && symbols.length > 0">
+        <span>No scan results loaded yet.</span>
+        <button class="btn btn-outline btn-sm" [disabled]="isScanning$ | async" (click)="runScan()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          Run Scan Now
+        </button>
+      </div>
+    </ng-container>
+  </ng-container>
+</div>
+

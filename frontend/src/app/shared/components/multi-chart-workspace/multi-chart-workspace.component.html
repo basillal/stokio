@@ -1,0 +1,124 @@
+<!-- EMBEDDED NORMAL WORKSPACE -->
+<div class="workspace-embedded" *ngIf="!isFullscreen">
+  <!-- Compact Controls Bar -->
+  <div class="card controls-card">
+    <div class="controls-top">
+      <div class="sym-pills">
+        <button
+          type="button"
+          *ngFor="let opt of symbolOptions"
+          class="sym-pill"
+          [class.active]="opt.symbol === activeSymbol"
+          (click)="selectSymbol(opt.symbol)">
+          <span>{{ opt.label }}</span>
+        </button>
+      </div>
+
+      <div class="right-controls">
+        <div class="segmented">
+          <button
+            type="button"
+            class="seg-btn"
+            [class.active]="layoutMode === 'normal'"
+            (click)="setLayout('normal')">
+            Normal (1)
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            [class.active]="layoutMode === 'four'"
+            (click)="setLayout('four')">
+            2×2 Split (1m · 5m · 10m · 30m)
+          </button>
+        </div>
+
+        <button type="button" class="btn btn-outline btn-sm" (click)="toggleFullscreen()">
+          Full Screen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Single Chart (Normal View) -->
+  <app-tv-chart-pane
+    [symbol]="activeSymbol"
+    [interval]="singleInterval"
+    [stock]="activeStock"
+    [height]="normalHeight"
+    (intervalChange)="singleInterval = $event">
+  </app-tv-chart-pane>
+</div>
+
+<!-- FULL-SCREEN WORKSPACE (ZERO GAPS, NO TALL HEADER, ONLY GRAPHS) -->
+<div class="fullscreen-shell" *ngIf="isFullscreen">
+  <!-- Tiny Floating Control Pill (top-right, zero vertical space taken from charts) -->
+  <div class="floating-controls">
+    <select
+      class="fs-select font-mono"
+      [ngModel]="activeSymbol"
+      (ngModelChange)="selectSymbol($event)">
+      <option *ngFor="let opt of symbolOptions" [value]="opt.symbol">
+        {{ opt.label }} ({{ opt.symbol }})
+      </option>
+    </select>
+
+    <button
+      type="button"
+      class="fs-pill-btn"
+      [class.active]="layoutMode === 'normal'"
+      (click)="layoutMode = 'normal'">
+      1×1
+    </button>
+    <button
+      type="button"
+      class="fs-pill-btn"
+      [class.active]="layoutMode === 'four'"
+      (click)="layoutMode = 'four'">
+      2×2
+    </button>
+
+    <button
+      type="button"
+      class="fs-pill-btn"
+      *ngIf="layoutMode === 'four'"
+      [class.sync-on]="syncZoom"
+      (click)="toggleSyncZoom()"
+      title="Toggle synchronized zoom/pan across all 4 charts">
+      {{ syncZoom ? 'Sync Zoom: ON' : 'Sync Zoom: OFF' }}
+    </button>
+
+    <button type="button" class="fs-pill-btn exit" (click)="toggleFullscreen()">
+      Exit
+    </button>
+  </div>
+
+  <!-- Fullscreen 1×1 Normal Chart -->
+  <div class="fs-grid grid-1" *ngIf="layoutMode === 'normal'">
+    <div class="fs-cell">
+      <app-tv-chart-pane
+        [symbol]="activeSymbol"
+        [interval]="singleInterval"
+        [stock]="activeStock"
+        [fillContainer]="true"
+        [compact]="true"
+        (intervalChange)="singleInterval = $event">
+      </app-tv-chart-pane>
+    </div>
+  </div>
+
+  <!-- Fullscreen 2×2 Grid (Zero Gaps, 1m · 5m · 10m · 30m) -->
+  <div class="fs-grid grid-4" *ngIf="layoutMode === 'four'">
+    <div class="fs-cell" *ngFor="let idx of [0, 1, 2, 3]">
+      <app-tv-chart-pane
+        [symbol]="activeSymbol"
+        [interval]="paneIntervals[idx]"
+        [stock]="activeStock"
+        [fillContainer]="true"
+        [compact]="true"
+        (intervalChange)="updatePaneInterval(idx, $event)"
+        (timeRangeChanged)="onPaneRangeChanged(idx, $event)">
+      </app-tv-chart-pane>
+    </div>
+  </div>
+</div>
+

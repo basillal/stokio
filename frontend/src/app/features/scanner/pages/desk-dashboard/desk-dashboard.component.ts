@@ -1,0 +1,100 @@
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { SetupCategory, StockAnalysis } from '../../../../core/models/stock.models';
+import { ScanStateService, TradingMode } from '../../../../core/services/scan-state.service';
+
+@Component({
+  selector: 'app-desk-dashboard',
+  templateUrl: './desk-dashboard.component.html',
+  styleUrls: ['./desk-dashboard.component.scss']
+})
+export class DeskDashboardComponent implements OnInit, OnDestroy {
+  activeMode$ = this.scanState.activeMode$;
+  regime$ = this.scanState.regime$;
+  results$ = this.scanState.results$;
+  progress$ = this.scanState.progress$;
+  isScanning$ = this.scanState.isScanning$;
+
+  private routeSub?: Subscription;
+
+  constructor(
+    private scanState: ScanStateService,
+    private route: ActivatedRoute
+  ) {}
+
+  ngOnInit(): void {
+    this.routeSub = (this.route.parent?.data || this.route.data).subscribe((data) => {
+      const mode = data['mode'] as TradingMode | undefined;
+      if (mode) {
+        this.scanState.setMode(mode);
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.routeSub?.unsubscribe();
+  }
+
+  startScan(): void {
+    this.scanState.startScan(this.scanState.currentMode);
+  }
+
+  openDetail(stock: StockAnalysis): void {
+    this.scanState.openStockDetail(stock);
+  }
+
+  getModeResults(results: StockAnalysis[], mode: TradingMode): StockAnalysis[] {
+    if (mode === 'intraday') {
+      const intraday = this.scanState.getIntradaySetups(results);
+      return intraday.length > 0 ? intraday : results;
+    }
+    if (mode === 'options') {
+      return this.scanState.getOptionSetups(results);
+    }
+    const swing = this.scanState.getSwingSetups(results);
+    return swing.length > 0 ? swing : results;
+  }
+
+  getModeLabel(mode: TradingMode): string {
+    if (mode === 'intraday') return 'Intraday';
+    if (mode === 'options') return 'Option Trade';
+    return 'Swing';
+  }
+
+  getModeDescription(mode: TradingMode): string {
+    if (mode === 'intraday') {
+      return 'Same-day momentum setups with elevated relative volume and tight ATR stop losses.';
+    }
+    if (mode === 'options') {
+      return 'Index-only option setups with ATM strike, CE/PE directional bias, and ATR expected move.';
+    }
+    return '3–15 day positional equity setups with EMA alignment and 1.5R–2.5R swing targets.';
+  }
+
+  countPrime(list: StockAnalysis[]): number {
+    return list.filter((s) => s.category === SetupCategory.PRIME_BUY).length;
+  }
+
+  countWatch(list: StockAnalysis[]): number {
+    return list.filter((s) => s.category === SetupCategory.WATCHLIST).length;
+  }
+
+  avgScore(list: StockAnalysis[]): string {
+    if (!list.length) return '0.0';
+    return (list.reduce((acc, s) => acc + s.score, 0) / list.length).toFixed(1);
+  }
+
+  countHighVolume(list: StockAnalysis[]): number {
+    return list.filter((s) => s.indicators.volume_ratio >= 1.2).length;
+  }
+
+  getOptionBias(stock: StockAnalysis) {
+    return this.scanState.getOptionBias(stock);
+  }
+
+  getAtmStrike(price: number): number {
+    return this.scanState.getAtmStrike(price);
+  }
+}
+

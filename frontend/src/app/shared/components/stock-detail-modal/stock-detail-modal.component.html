@@ -1,0 +1,125 @@
+<div class="modal-overlay" *ngIf="selectedStock$ | async as stock" (click)="close()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div class="title-block">
+        <div class="symbol-row">
+          <h2 class="font-mono">{{ stock.symbol }}</h2>
+          <span class="badge" [ngClass]="stock.category.toLowerCase()">
+            {{ stock.category.replace('_', ' ') }}
+          </span>
+        </div>
+        <span class="company-name">{{ stock.company_name }}</span>
+      </div>
+
+      <div class="header-actions">
+        <button
+          class="btn btn-outline btn-sm"
+          (click)="toggleWatchlist(stock.symbol)">
+          <svg width="12" height="12" viewBox="0 0 24 24" [attr.fill]="isWatchlisted(stock.symbol) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          {{ isWatchlisted(stock.symbol) ? 'Watchlisted' : 'Watchlist' }}
+        </button>
+        <button class="close-btn" (click)="close()" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="modal-body">
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <span class="label">Entry Price</span>
+          <span class="val font-mono">₹{{ stock.indicators.price }}</span>
+        </div>
+        <div class="metric-box">
+          <span class="label">Stop Loss</span>
+          <span class="val font-mono text-danger">₹{{ stock.trade_levels.stop_loss }}</span>
+        </div>
+        <div class="metric-box">
+          <span class="label">Target 1</span>
+          <span class="val font-mono text-success">₹{{ stock.trade_levels.target_1 }}</span>
+        </div>
+        <div class="metric-box">
+          <span class="label">Target 2</span>
+          <span class="val font-mono text-success">₹{{ stock.trade_levels.target_2 }}</span>
+        </div>
+        <div class="metric-box">
+          <span class="label">Risk / Reward</span>
+          <span class="val font-mono font-bold">{{ stock.trade_levels.risk_reward_ratio }}x</span>
+        </div>
+        <div class="metric-box">
+          <span class="label">Score</span>
+          <span class="val font-mono">{{ stock.score }} / 10</span>
+        </div>
+      </div>
+
+      <h4 class="subhead">Technical Indicators</h4>
+      <div class="tech-grid">
+        <div class="tech-item">
+          <span class="dim">20 EMA</span>
+          <span class="font-mono">₹{{ stock.indicators.ema_20 }}</span>
+        </div>
+        <div class="tech-item">
+          <span class="dim">50 EMA</span>
+          <span class="font-mono">₹{{ stock.indicators.ema_50 }}</span>
+        </div>
+        <div class="tech-item">
+          <span class="dim">200 EMA</span>
+          <span class="font-mono">₹{{ stock.indicators.ema_200 }}</span>
+        </div>
+        <div class="tech-item">
+          <span class="dim">RSI (14)</span>
+          <span class="font-mono">{{ stock.indicators.rsi }}</span>
+        </div>
+        <div class="tech-item">
+          <span class="dim">MACD</span>
+          <span class="font-mono">{{ stock.indicators.macd }}</span>
+        </div>
+        <div class="tech-item">
+          <span class="dim">ATR (14)</span>
+          <span class="font-mono">₹{{ stock.indicators.atr }}</span>
+        </div>
+        <div class="tech-item">
+          <span class="dim">20D Support</span>
+          <span class="font-mono">₹{{ stock.indicators.support_20d }}</span>
+        </div>
+        <div class="tech-item">
+          <span class="dim">20D Resistance</span>
+          <span class="font-mono">₹{{ stock.indicators.resistance_20d }}</span>
+        </div>
+      </div>
+
+      <div class="insights-row">
+        <div class="setup-box strengths" *ngIf="stock.reasons.length > 0">
+          <h4 class="subhead text-success">Identified Strengths</h4>
+          <ul>
+            <li *ngFor="let r of stock.reasons" class="insight-item">
+              <svg class="insight-icon text-success" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <span>{{ r }}</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="setup-box warnings" *ngIf="stock.warnings.length > 0">
+          <h4 class="subhead text-danger">Risk Warnings</h4>
+          <ul>
+            <li *ngFor="let w of stock.warnings" class="insight-item">
+              <svg class="insight-icon text-danger" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+              <span>{{ w }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+

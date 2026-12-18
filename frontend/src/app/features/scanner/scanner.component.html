@@ -1,0 +1,299 @@
+<div class="page-container">
+  <div class="page-header" *ngIf="activeMode$ | async as activeMode">
+    <div>
+      <h2>
+        {{ activeMode === 'options' ? 'Option Trade' : (activeMode === 'intraday' ? 'Intraday' : 'Swing') }} — Scanner
+      </h2>
+      <p>
+        {{ activeMode === 'options'
+          ? 'Scan NIFTY, BANK NIFTY, FINNIFTY, MIDCPNIFTY, SENSEX, and sectoral indices'
+          : 'Select target NSE indices and run quantitative screening for this mode' }}
+      </p>
+    </div>
+
+    <div class="header-right">
+      <button
+        class="btn btn-primary"
+        [disabled]="isScanning$ | async"
+        (click)="startScan()">
+        <span *ngIf="!(isScanning$ | async)" class="btn-icon-label">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          Run Quantitative Scan
+        </span>
+        <span *ngIf="isScanning$ | async">
+          Analyzing ({{ (progress$ | async)?.percent || 0 }}%)...
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Target Universe Control Card -->
+  <section class="card control-card" *ngIf="activeMode$ | async as activeMode">
+    <div class="control-header-row">
+      <span class="control-label">
+        {{ activeMode === 'options' ? 'Target Indices (Options Only)' : 'Target Universe' }}
+      </span>
+      <ng-container *ngIf="activeMode !== 'options'">
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          *ngIf="universeStocks$ | async as uStocks"
+          (click)="toggleUniverseList()">
+          {{ showUniverseList ? 'Hide' : 'View' }} Index Stocks ({{ uStocks.length }})
+        </button>
+      </ng-container>
+    </div>
+    <div class="chips-wrap" *ngIf="activeMode !== 'options'">
+      <ng-container *ngIf="selectedIndices$ | async as selected">
+        <button
+          *ngFor="let idx of indices$ | async"
+          class="chip-btn"
+          [class.active]="selected.includes(idx)"
+          [disabled]="isScanning$ | async"
+          (click)="toggleIndex(idx)">
+          {{ idx.replace('_', ' ') }}
+        </button>
+      </ng-container>
+    </div>
+    <div class="chips-wrap" *ngIf="activeMode === 'options'">
+      <ng-container *ngIf="selectedOptionIndices$ | async as selected">
+        <button
+          *ngFor="let idx of optionIndices$ | async"
+          class="chip-btn"
+          [class.active]="selected.includes(idx)"
+          [disabled]="isScanning$ | async"
+          (click)="toggleIndex(idx)">
+          {{ idx.replace('_', ' ') }}
+        </button>
+      </ng-container>
+    </div>
+
+    <!-- Constituent Stocks Directory (NIFTY 50 / NIFTY 100 / etc.) -->
+    <div class="universe-directory" *ngIf="activeMode !== 'options' && showUniverseList && (universeStocks$ | async) as uStocks">
+      <div class="universe-toolbar">
+        <input
+          type="text"
+          class="search-input"
+          placeholder="Search constituent by symbol, company, industry, or ISIN..."
+          [(ngModel)]="universeSearchQuery" />
+        <span class="universe-count font-mono">
+          Showing {{ filterUniverseStocks(uStocks).length }} of {{ uStocks.length }} stocks
+        </span>
+      </div>
+
+      <div class="universe-table-wrap">
+        <table class="stokio-table">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Company Name</th>
+              <th>Industry / Sector</th>
+              <th>ISIN</th>
+              <th>Index</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngIf="results$ | async as scannedResults">
+              <tr *ngFor="let u of filterUniverseStocks(uStocks)">
+                <td class="font-mono font-bold">{{ u.symbol }}</td>
+                <td>{{ u.company_name }}</td>
+                <td><span class="industry-pill">{{ u.industry }}</span></td>
+                <td class="font-mono text-muted">{{ u.isin }}</td>
+                <td class="font-mono">{{ u.index.replace('_', ' ') }}</td>
+                <td>
+                  <div class="row-actions">
+                    <button
+                      class="btn btn-outline btn-sm"
+                      (click)="toggleWatchlist(u.symbol, $event)"
+                      [title]="isWatchlisted(u.symbol) ? 'Remove from Watchlist' : 'Add to Watchlist'">
+                      {{ isWatchlisted(u.symbol) ? '★ Saved' : '☆ Watch' }}
+                    </button>
+                    <button
+                      *ngIf="findScannedStock(u.symbol, scannedResults) as match"
+                      class="btn btn-outline btn-sm"
+                      (click)="openStockDetail(match)">
+                      Score {{ match.score }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </ng-container>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Progress Bar -->
+  <section class="card progress-card" *ngIf="(isScanning$ | async) && (progress$ | async) as prog">
+    <div class="progress-header">
+      <span class="font-mono">Analyzing: {{ prog.current_symbol }}</span>
+      <span>{{ prog.completed }} of {{ prog.total }} stocks ({{ prog.percent }}%)</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" [style.width.%]="prog.percent"></div>
+    </div>
+  </section>
+
+  <!-- Filter & Search Bar + Results Table -->
+  <ng-container *ngIf="results$ | async as results">
+    <ng-container *ngIf="activeMode$ | async as activeMode">
+      <section class="toolbar" *ngIf="results.length > 0">
+        <div class="filter-tabs">
+          <button
+            class="tab-btn"
+            [class.active]="selectedFilter === 'ALL'"
+            (click)="selectedFilter = 'ALL'">
+            All ({{ results.length }})
+          </button>
+          <button
+            class="tab-btn"
+            [class.active]="selectedFilter === 'PRIME_BUY'"
+            (click)="selectedFilter = 'PRIME_BUY'">
+            Prime Buys ({{ countPrime(results) }})
+          </button>
+          <button
+            class="tab-btn"
+            [class.active]="selectedFilter === 'WATCHLIST'"
+            (click)="selectedFilter = 'WATCHLIST'">
+            Watchlist ({{ countWatch(results) }})
+          </button>
+          <button
+            class="tab-btn"
+            [class.active]="selectedFilter === 'HIGH_RISK'"
+            (click)="selectedFilter = 'HIGH_RISK'">
+            High Risk ({{ countRisk(results) }})
+          </button>
+        </div>
+
+        <div class="toolbar-right">
+          <input
+            type="text"
+            class="search-input"
+            placeholder="Filter by symbol or company..."
+            [(ngModel)]="searchQuery" />
+          <span class="scan-time font-mono" *ngIf="summary$ | async as sum">
+            {{ sum.scan_time_seconds }}s
+          </span>
+        </div>
+      </section>
+
+      <section class="table-wrap" *ngIf="filterResults(results, activeMode).length > 0">
+        <table class="stokio-table">
+          <thead>
+            <tr>
+              <th>Symbol / Name</th>
+              <th *ngIf="activeMode !== 'options'">Category</th>
+              <th *ngIf="activeMode === 'swing'">Setup</th>
+              <th *ngIf="activeMode === 'intraday'">Vol Ratio</th>
+              <th *ngIf="activeMode === 'options'">Option Bias</th>
+              <th *ngIf="activeMode === 'options'">Est. ATM Strike</th>
+              <th>Score</th>
+              <th>Price</th>
+              <th *ngIf="activeMode !== 'options'">Stop Loss</th>
+              <th *ngIf="activeMode !== 'options'">Target 1</th>
+              <th *ngIf="activeMode === 'options'">ATR Move</th>
+              <th>Risk %</th>
+              <th>R:R</th>
+              <th>RSI</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of filterResults(results, activeMode)" (click)="openStockDetail(s)">
+              <td>
+                <div class="sym-cell">
+                  <span class="sym font-mono">{{ s.symbol }}</span>
+                  <span class="comp">{{ s.company_name }}</span>
+                </div>
+              </td>
+
+              <td *ngIf="activeMode !== 'options'">
+                <span class="badge" [ngClass]="s.category.toLowerCase()">
+                  {{ s.category.replace('_', ' ') }}
+                </span>
+              </td>
+
+              <td *ngIf="activeMode === 'swing'">{{ s.setup_type.replace('_', ' ') }}</td>
+              <td *ngIf="activeMode === 'intraday'" class="font-mono font-bold">
+                {{ s.indicators.volume_ratio }}x
+              </td>
+
+              <td *ngIf="activeMode === 'options'">
+                <span class="opt-pill" [ngClass]="getOptionBias(s).type">
+                  {{ getOptionBias(s).label }}
+                </span>
+              </td>
+              <td *ngIf="activeMode === 'options'" class="font-mono font-bold">
+                ₹{{ getAtmStrike(s.indicators.price) }}
+              </td>
+
+              <td class="font-mono font-bold">{{ s.score }}/10</td>
+              <td class="font-mono">₹{{ s.indicators.price }}</td>
+
+              <td *ngIf="activeMode !== 'options'" class="font-mono text-danger">
+                ₹{{ s.trade_levels.stop_loss }}
+              </td>
+              <td *ngIf="activeMode !== 'options'" class="font-mono text-success">
+                ₹{{ s.trade_levels.target_1 }}
+              </td>
+              <td *ngIf="activeMode === 'options'" class="font-mono">
+                ±₹{{ s.indicators.atr }}
+              </td>
+
+              <td class="font-mono" [class.text-success]="s.trade_levels.risk_pct <= 4.0">
+                {{ s.trade_levels.risk_pct }}%
+              </td>
+              <td class="font-mono font-bold">{{ s.trade_levels.risk_reward_ratio }}x</td>
+              <td class="font-mono">{{ s.indicators.rsi }}</td>
+              <td>
+                <div class="row-actions">
+                  <button
+                    class="btn btn-outline btn-sm"
+                    (click)="toggleWatchlist(s.symbol, $event)"
+                    [title]="isWatchlisted(s.symbol) ? 'Remove from Watchlist' : 'Add to Watchlist'">
+                    <svg width="13" height="13" viewBox="0 0 24 24" [attr.fill]="isWatchlisted(s.symbol) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                    </svg>
+                  </button>
+                  <button class="btn btn-outline btn-sm">Inspect</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card empty-card" *ngIf="results.length > 0 && filterResults(results, activeMode).length === 0">
+        <ng-container *ngIf="activeMode === 'options' && getOptionSetups(results).length === 0; else noFilterMatches">
+          <h3>No Index Option Setups Loaded</h3>
+          <p>Option Trade displays indices only. Run a scan in Option Trade mode to analyze NIFTY 50, BANK NIFTY, FINNIFTY, MIDCPNIFTY, SENSEX, and sectoral indices.</p>
+          <button class="btn btn-primary" (click)="startScan()" [disabled]="isScanning$ | async">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 3 19 12 5 21 5 3"/>
+            </svg>
+            Scan Indices
+          </button>
+        </ng-container>
+        <ng-template #noFilterMatches>
+          <h3>No Matching {{ activeMode === 'options' ? 'Indices' : 'Stocks' }}</h3>
+          <p>Try clearing your search filter or switching category tabs.</p>
+        </ng-template>
+      </section>
+
+      <section class="card empty-card" *ngIf="!(isScanning$ | async) && results.length === 0">
+        <h3>Ready to Scan</h3>
+        <p>Select one or more indices above and click <strong>Run Quantitative Scan</strong>.</p>
+        <button class="btn btn-primary" (click)="startScan()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          Run Quantitative Scan
+        </button>
+      </section>
+    </ng-container>
+  </ng-container>
+</div>

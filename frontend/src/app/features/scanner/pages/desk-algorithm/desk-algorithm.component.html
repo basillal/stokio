@@ -1,0 +1,43 @@
+<div class="page-container" *ngIf="activeMode$ | async as mode">
+  <div class="page-header">
+    <div>
+      <h2>{{ getModeLabel(mode) }} — Algorithm &amp; Rules</h2>
+      <p>Quantitative entry filters, risk formulas, and scoring logic used by the {{ getModeLabel(mode) }} engine</p>
+    </div>
+  </div>
+
+  <!-- Overview Card -->
+  <section class="card overview-card">
+    <span class="section-label">{{ getModeLabel(mode) | uppercase }} STRATEGY OVERVIEW</span>
+    <p class="overview-text">{{ getModeSummary(mode) }}</p>
+  </section>
+
+  <!-- Core Rules Grid -->
+  <section class="rules-grid">
+    <div class="card rule-card" *ngFor="let rule of getModeRules(mode); let i = index">
+      <div class="rule-top">
+        <span class="rule-num">0{{ i + 1 }}</span>
+        <h3>{{ rule.title }}</h3>
+      </div>
+      <div class="rule-formula font-mono">{{ rule.formula }}</div>
+      <p class="rule-detail">{{ rule.detail }}</p>
+    </div>
+  </section>
+
+  <!-- 9 Pillars Reference -->
+  <section class="card pillars-card">
+    <span class="section-label">9-PILLAR QUANTITATIVE SCORING MODEL (OUT OF 10)</span>
+    <div class="pillars-grid">
+      <div class="pillar-item"><strong>1. Trend Alignment</strong><span>Price vs 20 / 50 / 200 EMA</span></div>
+      <div class="pillar-item"><strong>2. RSI Momentum</strong><span>50–68 sweet spot, avoids &gt;72</span></div>
+      <div class="pillar-item"><strong>3. MACD Crossover</strong><span>Signal line &amp; zero-line check</span></div>
+      <div class="pillar-item"><strong>4. Volume Footprint</strong><span>&ge; 1.2x 20-day rolling volume</span></div>
+      <div class="pillar-item"><strong>5. Support &amp; Resistance</strong><span>20D breakout &amp; bounce levels</span></div>
+      <div class="pillar-item"><strong>6. Dynamic Stop-Loss</strong><span>ATR &amp; support trailing buffer</span></div>
+      <div class="pillar-item"><strong>7. Risk-to-Reward</strong><span>Minimum 1.5R to Target 1</span></div>
+      <div class="pillar-item"><strong>8. Risk Ceiling</strong><span>Max 4.0% risk for Prime Buy</span></div>
+      <div class="pillar-item"><strong>9. Macro Regime</strong><span>NIFTY 50 parent trend filter</span></div>
+    </div>
+  </section>
+</div>
+

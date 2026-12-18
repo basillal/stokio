@@ -1,0 +1,31 @@
+<div class="page-container" *ngIf="activeMode$ | async as mode">
+  <div class="page-header">
+    <div>
+      <h2>{{ getModeLabel(mode) }} — TradingView Charts</h2>
+      <p>Normal &amp; Full-Screen 2×2 Multi-Timeframe Views (1m, 5m, 10m, 30m) with Independent or Sync Zoom</p>
+    </div>
+
+    <button class="btn btn-primary" [disabled]="isScanning$ | async" (click)="startScan()">
+      <span class="btn-icon-label" *ngIf="!(isScanning$ | async)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+        Scan {{ getModeLabel(mode) }}
+      </span>
+      <span *ngIf="isScanning$ | async">Scanning...</span>
+    </button>
+  </div>
+
+  <ng-container *ngIf="results$ | async as allResults">
+    <ng-container *ngIf="getModeResults(allResults, mode) as list">
+      <app-multi-chart-workspace
+        [symbolOptions]="getSymbolOptions(list, mode)"
+        [activeSymbol]="getActiveSymbol(list, mode)"
+        [stocks]="list"
+        [defaultInterval]="defaultInterval"
+        [normalHeight]="420"
+        (symbolChange)="selectedSymbol = $event">
+      </app-multi-chart-workspace>
+    </ng-container>
+  </ng-container>
+</div>

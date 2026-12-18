@@ -1,0 +1,138 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h2>Option Trade Desk</h2>
+      <p>Directional CE / PE signals, estimated ATM strikes, and ATR expected move levels</p>
+    </div>
+
+    <button
+      class="btn btn-primary"
+      [disabled]="isScanning$ | async"
+      (click)="startScan()">
+      <span *ngIf="!(isScanning$ | async)">⚡ Scan Option Setups</span>
+      <span *ngIf="isScanning$ | async">
+        Analyzing ({{ (progress$ | async)?.percent || 0 }}%)...
+      </span>
+    </button>
+  </div>
+
+  <!-- Target Universe -->
+  <section class="card control-card">
+    <span class="control-label">Target Universe</span>
+    <div class="chips-wrap" *ngIf="selectedIndices$ | async as selected">
+      <button
+        *ngFor="let idx of indices$ | async"
+        class="chip-btn"
+        [class.active]="selected.includes(idx)"
+        [disabled]="isScanning$ | async"
+        (click)="toggleIndex(idx)">
+        {{ idx.replace('_', ' ') }}
+      </button>
+    </div>
+  </section>
+
+  <!-- Live Scan Progress -->
+  <section class="card progress-card" *ngIf="(isScanning$ | async) && (progress$ | async) as prog">
+    <div class="progress-header">
+      <span class="font-mono">Analyzing: {{ prog.current_symbol }}</span>
+      <span>{{ prog.completed }} of {{ prog.total }} stocks ({{ prog.percent }}%)</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" [style.width.%]="prog.percent"></div>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <ng-container *ngIf="results$ | async as results">
+    <section class="toolbar" *ngIf="results.length > 0">
+      <div class="filter-tabs">
+        <button class="tab-btn" [class.active]="biasFilter === 'ALL'" (click)="biasFilter = 'ALL'">
+          All ({{ results.length }})
+        </button>
+        <button class="tab-btn" [class.active]="biasFilter === 'ce'" (click)="biasFilter = 'ce'">
+          Bullish CE ({{ countBias(results, 'ce') }})
+        </button>
+        <button class="tab-btn" [class.active]="biasFilter === 'pe'" (click)="biasFilter = 'pe'">
+          Bearish PE ({{ countBias(results, 'pe') }})
+        </button>
+        <button class="tab-btn" [class.active]="biasFilter === 'neutral'" (click)="biasFilter = 'neutral'">
+          Neutral / Spread ({{ countBias(results, 'neutral') }})
+        </button>
+      </div>
+
+      <div class="toolbar-right">
+        <input
+          type="text"
+          class="search-input"
+          placeholder="Search option underlying..."
+          [(ngModel)]="searchQuery" />
+        <span class="scan-time font-mono" *ngIf="summary$ | async as sum">
+          {{ sum.scan_time_seconds }}s
+        </span>
+      </div>
+    </section>
+
+    <section class="table-wrap" *ngIf="filterResults(results).length > 0">
+      <table class="stokio-table">
+        <thead>
+          <tr>
+            <th>Symbol / Name</th>
+            <th>Option Bias</th>
+            <th>Est. ATM Strike</th>
+            <th>Spot Price</th>
+            <th>Expected Move (ATR)</th>
+            <th>Score</th>
+            <th>RSI</th>
+            <th>Vol Ratio</th>
+            <th>R:R</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let s of filterResults(results)" (click)="openStockDetail(s)">
+            <td>
+              <div class="sym-cell">
+                <span class="sym font-mono">{{ s.symbol }}</span>
+                <span class="comp">{{ s.company_name }}</span>
+              </div>
+            </td>
+            <td>
+              <span class="opt-pill" [ngClass]="getOptionBias(s).type">
+                {{ getOptionBias(s).label }}
+              </span>
+            </td>
+            <td class="font-mono font-bold">₹{{ getAtmStrike(s.indicators.price) }}</td>
+            <td class="font-mono">₹{{ s.indicators.price }}</td>
+            <td class="font-mono">±₹{{ s.indicators.atr }}</td>
+            <td class="font-mono font-bold">{{ s.score }}/10</td>
+            <td class="font-mono">{{ s.indicators.rsi }}</td>
+            <td class="font-mono">{{ s.indicators.volume_ratio }}x</td>
+            <td class="font-mono font-bold">{{ s.trade_levels.risk_reward_ratio }}x</td>
+            <td>
+              <div class="row-actions">
+                <button
+                  class="btn btn-outline btn-sm"
+                  (click)="toggleWatchlist(s.symbol, $event)"
+                  [title]="isWatchlisted(s.symbol) ? 'Remove from Watchlist' : 'Add to Watchlist'">
+                  {{ isWatchlisted(s.symbol) ? '★' : '☆' }}
+                </button>
+                <button class="btn btn-outline btn-sm">Inspect</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card empty-card" *ngIf="results.length > 0 && filterResults(results).length === 0">
+      <h3>No Matching Option Signals</h3>
+      <p>Try switching bias tabs or clearing your search filter.</p>
+    </section>
+
+    <section class="card empty-card" *ngIf="!(isScanning$ | async) && results.length === 0">
+      <h3>Ready for Option Scan</h3>
+      <p>Select indices above and click <strong>Scan Option Setups</strong>.</p>
+      <button class="btn btn-primary" (click)="startScan()">⚡ Scan Option Setups</button>
+    </section>
+  </ng-container>
+</div>

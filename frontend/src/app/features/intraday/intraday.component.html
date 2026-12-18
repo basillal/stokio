@@ -1,0 +1,139 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h2>Intraday Momentum Desk</h2>
+      <p>Same-day momentum & breakout setups ranked by relative volume, ATR range, and RSI</p>
+    </div>
+
+    <button
+      class="btn btn-primary"
+      [disabled]="isScanning$ | async"
+      (click)="startScan()">
+      <span *ngIf="!(isScanning$ | async)">⚡ Scan Intraday</span>
+      <span *ngIf="isScanning$ | async">
+        Analyzing ({{ (progress$ | async)?.percent || 0 }}%)...
+      </span>
+    </button>
+  </div>
+
+  <!-- Target Universe -->
+  <section class="card control-card">
+    <span class="control-label">Target Universe</span>
+    <div class="chips-wrap" *ngIf="selectedIndices$ | async as selected">
+      <button
+        *ngFor="let idx of indices$ | async"
+        class="chip-btn"
+        [class.active]="selected.includes(idx)"
+        [disabled]="isScanning$ | async"
+        (click)="toggleIndex(idx)">
+        {{ idx.replace('_', ' ') }}
+      </button>
+    </div>
+  </section>
+
+  <!-- Live Scan Progress -->
+  <section class="card progress-card" *ngIf="(isScanning$ | async) && (progress$ | async) as prog">
+    <div class="progress-header">
+      <span class="font-mono">Analyzing: {{ prog.current_symbol }}</span>
+      <span>{{ prog.completed }} of {{ prog.total }} stocks ({{ prog.percent }}%)</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" [style.width.%]="prog.percent"></div>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <ng-container *ngIf="results$ | async as results">
+    <section class="toolbar" *ngIf="results.length > 0">
+      <div class="filter-tabs">
+        <button class="tab-btn" [class.active]="intradayFilter === 'ALL'" (click)="intradayFilter = 'ALL'">
+          All ({{ results.length }})
+        </button>
+        <button class="tab-btn" [class.active]="intradayFilter === 'HIGH_VOL'" (click)="intradayFilter = 'HIGH_VOL'">
+          High Volume ≥ 1.2x ({{ countHighVol(results) }})
+        </button>
+        <button class="tab-btn" [class.active]="intradayFilter === 'BREAKOUT'" (click)="intradayFilter = 'BREAKOUT'">
+          Breakouts ({{ countBreakouts(results) }})
+        </button>
+      </div>
+
+      <div class="toolbar-right">
+        <input
+          type="text"
+          class="search-input"
+          placeholder="Search intraday symbol..."
+          [(ngModel)]="searchQuery" />
+        <span class="scan-time font-mono" *ngIf="summary$ | async as sum">
+          {{ sum.scan_time_seconds }}s
+        </span>
+      </div>
+    </section>
+
+    <section class="table-wrap" *ngIf="filterResults(results).length > 0">
+      <table class="stokio-table">
+        <thead>
+          <tr>
+            <th>Symbol / Name</th>
+            <th>Vol Ratio</th>
+            <th>Setup</th>
+            <th>Category</th>
+            <th>Spot Price</th>
+            <th>ATR (14)</th>
+            <th>Tight SL</th>
+            <th>Intraday Target</th>
+            <th>RSI</th>
+            <th>Score</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let s of filterResults(results)" (click)="openStockDetail(s)">
+            <td>
+              <div class="sym-cell">
+                <span class="sym font-mono">{{ s.symbol }}</span>
+                <span class="comp">{{ s.company_name }}</span>
+              </div>
+            </td>
+            <td class="font-mono font-bold" [class.text-success]="s.indicators.volume_ratio >= 1.5">
+              {{ s.indicators.volume_ratio }}x
+            </td>
+            <td>{{ s.setup_type.replace('_', ' ') }}</td>
+            <td>
+              <span class="badge" [ngClass]="s.category.toLowerCase()">
+                {{ s.category.replace('_', ' ') }}
+              </span>
+            </td>
+            <td class="font-mono">₹{{ s.indicators.price }}</td>
+            <td class="font-mono">₹{{ s.indicators.atr }}</td>
+            <td class="font-mono text-danger">₹{{ s.trade_levels.stop_loss }}</td>
+            <td class="font-mono text-success">₹{{ s.trade_levels.target_1 }}</td>
+            <td class="font-mono">{{ s.indicators.rsi }}</td>
+            <td class="font-mono font-bold">{{ s.score }}/10</td>
+            <td>
+              <div class="row-actions">
+                <button
+                  class="btn btn-outline btn-sm"
+                  (click)="toggleWatchlist(s.symbol, $event)"
+                  [title]="isWatchlisted(s.symbol) ? 'Remove from Watchlist' : 'Add to Watchlist'">
+                  {{ isWatchlisted(s.symbol) ? '★' : '☆' }}
+                </button>
+                <button class="btn btn-outline btn-sm">Inspect</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card empty-card" *ngIf="results.length > 0 && filterResults(results).length === 0">
+      <h3>No Matching Intraday Movers</h3>
+      <p>Try switching to All or clearing your search filter.</p>
+    </section>
+
+    <section class="card empty-card" *ngIf="!(isScanning$ | async) && results.length === 0">
+      <h3>Ready for Intraday Scan</h3>
+      <p>Select indices above and click <strong>Scan Intraday</strong>.</p>
+      <button class="btn btn-primary" (click)="startScan()">⚡ Scan Intraday</button>
+    </section>
+  </ng-container>
+</div>

@@ -1,0 +1,154 @@
+.tv-pane {
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &.fill {
+    height: 100%;
+  }
+
+  &.compact {
+    padding: 0;
+    gap: 0;
+    border-radius: 0;
+    border: none;
+    height: 100%;
+
+    .pane-body {
+      border: none;
+      border-radius: 0;
+      flex: 1;
+      height: 100%;
+    }
+  }
+}
+
+.pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pane-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .sym {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .tf-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    background: var(--kjt-primary-light);
+    color: var(--kjt-primary);
+  }
+}
+
+.tf-pills {
+  display: inline-flex;
+  background: var(--bg-surface);
+  padding: 2px;
+  border-radius: 6px;
+  gap: 2px;
+}
+
+.tf-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+
+  &.active {
+    background: #FFFFFF;
+    color: var(--text-main);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  }
+}
+
+.pane-body {
+  position: relative;
+  width: 100%;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #FFFFFF;
+}
+
+.floating-badge {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 2px 6px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+
+  .f-sym {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .f-tfs {
+    display: inline-flex;
+    gap: 2px;
+  }
+
+  .f-tf-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &.active {
+      background: var(--kjt-primary);
+      color: #FFFFFF;
+    }
+  }
+}
+
+.tv-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.pane-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  z-index: 5;
+
+  &.error {
+    color: var(--high-risk);
+  }
+}

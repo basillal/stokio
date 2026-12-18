@@ -1,0 +1,48 @@
+<div class="tv-pane" [class.compact]="compact" [class.fill]="fillContainer">
+  <!-- Standard Header (Normal embedded mode) -->
+  <div class="pane-header" *ngIf="!compact">
+    <div class="pane-title">
+      <span class="font-mono sym">{{ symbol }}</span>
+      <span class="tf-badge">{{ getIntervalLabel(interval) }}</span>
+    </div>
+
+    <div class="tf-pills">
+      <button
+        type="button"
+        *ngFor="let tf of intervals"
+        class="tf-btn"
+        [class.active]="interval === tf"
+        (click)="setInterval(tf)">
+        {{ tf }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Chart Canvas -->
+  <div class="pane-body" [style.height.px]="fillContainer ? null : height">
+    <!-- Ultra-compact Floating Corner Overlay (Full-screen mode: zero wasted header height) -->
+    <div class="floating-badge" *ngIf="compact">
+      <span class="font-mono f-sym">{{ symbol }}</span>
+      <div class="f-tfs">
+        <button
+          type="button"
+          *ngFor="let tf of intervals"
+          class="f-tf-btn"
+          [class.active]="interval === tf"
+          (click)="setInterval(tf)">
+          {{ tf }}
+        </button>
+      </div>
+    </div>
+
+    <div #chartContainer class="tv-canvas"></div>
+
+    <div class="pane-overlay" *ngIf="loading">
+      <span>Loading {{ interval }}...</span>
+    </div>
+
+    <div class="pane-overlay error" *ngIf="!loading && errorMsg">
+      <span>{{ errorMsg }}</span>
+    </div>
+  </div>
+</div>

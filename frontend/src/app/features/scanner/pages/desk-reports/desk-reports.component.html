@@ -1,0 +1,139 @@
+<div class="page-container" *ngIf="activeMode$ | async as mode">
+  <ng-container *ngIf="results$ | async as allResults">
+    <ng-container *ngIf="getModeResults(allResults, mode) as list">
+      <div class="page-header">
+        <div>
+          <h2>{{ getModeLabel(mode) }} — Quantitative Report</h2>
+          <p>Summary metrics, setup breakdown, and exportable trade sheet for {{ getModeLabel(mode) }} mode</p>
+        </div>
+
+        <div class="header-actions">
+          <button
+            class="btn btn-outline"
+            *ngIf="list.length > 0"
+            (click)="exportCsv(list, mode)">
+            <span class="btn-icon-label">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Export CSV
+            </span>
+          </button>
+
+          <button class="btn btn-primary" [disabled]="isScanning$ | async" (click)="startScan()">
+            <span class="btn-icon-label" *ngIf="!(isScanning$ | async)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+              Refresh Report
+            </span>
+            <span *ngIf="isScanning$ | async">Scanning...</span>
+          </button>
+        </div>
+      </div>
+
+      <ng-container *ngIf="list.length > 0; else emptyReport">
+        <!-- KPI Summary -->
+        <section class="kpi-grid">
+          <div class="card kpi-card">
+            <span class="kpi-label">TOTAL SETUPS</span>
+            <span class="kpi-val font-mono">{{ list.length }}</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">PRIME BUYS</span>
+            <span class="kpi-val font-mono text-success">{{ countPrime(list) }}</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">AVG QUANT SCORE</span>
+            <span class="kpi-val font-mono text-primary">{{ avgScore(list) }} / 10</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">AVG RISK / AVG R:R</span>
+            <span class="kpi-val font-mono">{{ avgRiskPct(list) }}% &bull; {{ avgRR(list) }}x</span>
+          </div>
+        </section>
+
+        <!-- Setup Type Breakdown -->
+        <section class="card breakdown-card">
+          <span class="section-label">SETUP CLASSIFICATION BREAKDOWN</span>
+          <div class="breakdown-grid">
+            <div class="break-item">
+              <span class="break-name">Breakout</span>
+              <strong class="font-mono">{{ countSetupType(list, 'BREAKOUT') }}</strong>
+            </div>
+            <div class="break-item">
+              <span class="break-name">Support Bounce</span>
+              <strong class="font-mono">{{ countSetupType(list, 'SUPPORT_BOUNCE') }}</strong>
+            </div>
+            <div class="break-item">
+              <span class="break-name">Momentum Continuation</span>
+              <strong class="font-mono">{{ countSetupType(list, 'MOMENTUM_CONTINUATION') }}</strong>
+            </div>
+            <div class="break-item">
+              <span class="break-name">No Setup</span>
+              <strong class="font-mono">{{ countSetupType(list, 'NO_SETUP') }}</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- Full Report Table -->
+        <section class="table-wrap">
+          <table class="stokio-table">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Category</th>
+                <th>Setup Type</th>
+                <th>Score</th>
+                <th>CMP</th>
+                <th *ngIf="mode === 'options'">ATM Strike</th>
+                <th *ngIf="mode === 'options'">Bias</th>
+                <th>Stop Loss</th>
+                <th>Target 1</th>
+                <th>Target 2</th>
+                <th>Risk %</th>
+                <th>R:R</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let s of list" (click)="openDetail(s)">
+                <td>
+                  <div class="symbol-cell">
+                    <span class="sym font-mono">{{ s.symbol }}</span>
+                    <span class="comp">{{ s.company_name }}</span>
+                  </div>
+                </td>
+                <td>
+                  <span class="badge" [ngClass]="s.category.toLowerCase()">
+                    {{ s.category.replace('_', ' ') }}
+                  </span>
+                </td>
+                <td>{{ s.setup_type.replace('_', ' ') }}</td>
+                <td class="font-mono">{{ s.score }}/10</td>
+                <td class="font-mono">₹{{ s.indicators.price }}</td>
+                <td *ngIf="mode === 'options'" class="font-mono">{{ getAtmStrike(s.indicators.price) }}</td>
+                <td *ngIf="mode === 'options'">{{ getOptionBias(s).label }}</td>
+                <td class="font-mono text-danger">₹{{ s.trade_levels.stop_loss }}</td>
+                <td class="font-mono text-success">₹{{ s.trade_levels.target_1 }}</td>
+                <td class="font-mono text-success">₹{{ s.trade_levels.target_2 }}</td>
+                <td class="font-mono">{{ s.trade_levels.risk_pct }}%</td>
+                <td class="font-mono font-bold">{{ s.trade_levels.risk_reward_ratio }}x</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </ng-container>
+
+      <ng-template #emptyReport>
+        <section class="card empty-card">
+          <h3>No {{ getModeLabel(mode) }} Report Data Yet</h3>
+          <p>Run a scan in {{ getModeLabel(mode) }} mode to generate the quantitative report and CSV export.</p>
+          <button class="btn btn-primary" (click)="startScan()">Run {{ getModeLabel(mode) }} Scan</button>
+        </section>
+      </ng-template>
+    </ng-container>
+  </ng-container>
+</div>
+

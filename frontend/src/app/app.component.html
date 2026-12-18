@@ -1,0 +1,143 @@
+<div class="stokio-shell">
+  <!-- Mobile Backdrop -->
+  <div class="sidebar-backdrop" *ngIf="showShell && mobileMenuOpen" (click)="closeMobileMenu()"></div>
+
+  <!-- LEFT SIDEBAR MENU (Hidden on initial 3-option Main Page; shown only after choosing Swing / Intraday / Option Trade) -->
+  <aside class="left-sidebar" *ngIf="showShell" [class.open]="mobileMenuOpen">
+    <div class="sidebar-brand">
+      <a routerLink="/dashboard" class="brand" (click)="closeMobileMenu()">
+        <div class="logo-badge">ST</div>
+        <div>
+          <span class="logo-text">Stokio</span>
+          <span class="logo-sub">NSE Quant Engine</span>
+        </div>
+      </a>
+      <button type="button" class="mobile-close-btn" (click)="closeMobileMenu()" aria-label="Close menu">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="sidebar-nav-scroll" *ngIf="activeMode$ | async as mode">
+      <div class="nav-section-label">{{ getModeTitle(mode) }}</div>
+      <nav class="sidebar-nav" *ngIf="getModeNavLabels(mode) as labels">
+        <a [routerLink]="['/', mode, 'dashboard']" routerLinkActive="active" class="nav-item" (click)="closeMobileMenu()">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+          </svg>
+          <span class="nav-label">{{ labels.dashboard }}</span>
+        </a>
+
+        <a [routerLink]="['/', mode, 'scanner']" routerLinkActive="active" class="nav-item" (click)="closeMobileMenu()">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <span class="nav-label">{{ labels.scanner }}</span>
+        </a>
+
+        <a [routerLink]="['/', mode, 'graphs']" routerLinkActive="active" class="nav-item" (click)="closeMobileMenu()">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+          <span class="nav-label">{{ labels.graphs }}</span>
+        </a>
+
+        <a [routerLink]="['/', mode, 'reports']" routerLinkActive="active" class="nav-item" (click)="closeMobileMenu()">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/>
+            <line x1="16" y1="17" x2="8" y2="17"/>
+          </svg>
+          <span class="nav-label">{{ labels.reports }}</span>
+        </a>
+
+        <a [routerLink]="['/', mode, 'algorithm']" routerLinkActive="active" class="nav-item" (click)="closeMobileMenu()">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="4" width="16" height="16" rx="2"/>
+            <rect x="9" y="9" width="6" height="6"/>
+            <line x1="9" y1="1" x2="9" y2="4"/>
+            <line x1="15" y1="1" x2="15" y2="4"/>
+            <line x1="9" y1="20" x2="9" y2="23"/>
+            <line x1="15" y1="20" x2="15" y2="23"/>
+          </svg>
+          <span class="nav-label">{{ labels.algorithm }}</span>
+        </a>
+      </nav>
+
+      <div class="nav-section-label mt-section">TOOLS</div>
+      <nav class="sidebar-nav">
+        <a routerLink="/watchlist" routerLinkActive="active" class="nav-item" (click)="closeMobileMenu()">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <span class="nav-label">Watchlist</span>
+          <span class="nav-badge" *ngIf="(watchlist$ | async)?.length as wCount">{{ wCount }}</span>
+        </a>
+
+        <a routerLink="/regime" routerLinkActive="active" class="nav-item" (click)="closeMobileMenu()">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 20V10"/>
+            <path d="M18 20V4"/>
+            <path d="M6 20v-4"/>
+          </svg>
+          <span class="nav-label">Market Regime</span>
+        </a>
+
+        <a routerLink="/dashboard" class="nav-item" (click)="closeMobileMenu()">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="19" y1="12" x2="5" y2="12"/>
+            <polyline points="12 19 5 12 12 5"/>
+          </svg>
+          <span class="nav-label">Main Page (Change Mode)</span>
+        </a>
+      </nav>
+    </div>
+
+    <!-- Bottom Market Regime Status -->
+    <div class="sidebar-footer" *ngIf="regime$ | async as regime">
+      <a routerLink="/regime" class="regime-mini-card" [ngClass]="regime.regime.toLowerCase()" (click)="closeMobileMenu()">
+        <div class="regime-mini-top">
+          <span class="regime-dot"></span>
+          <span class="regime-mini-title">NIFTY 50</span>
+          <span class="regime-mini-tag">{{ regime.regime }}</span>
+        </div>
+        <div class="regime-mini-price font-mono">₹{{ regime.nifty_price }}</div>
+      </a>
+    </div>
+  </aside>
+
+  <!-- RIGHT MAIN CONTENT AREA -->
+  <div class="shell-right">
+    <header class="topbar" *ngIf="showShell">
+      <button type="button" class="hamburger-btn" (click)="mobileMenuOpen = true" aria-label="Open menu">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+
+      <div class="topbar-right">
+        <a routerLink="/regime" class="regime-pill" *ngIf="regime$ | async as regime"
+          [ngClass]="regime.regime.toLowerCase()">
+          <span class="regime-dot"></span>
+          <span class="regime-label font-mono">NIFTY 50: {{ regime.regime }} (₹{{ regime.nifty_price }})</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="shell-main">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+
+  <!-- Global Stock Inspection Modal -->
+  <app-stock-detail-modal></app-stock-detail-modal>
+</div>

@@ -1,0 +1,217 @@
+<div class="page-container" *ngIf="activeMode$ | async as mode">
+  <div class="page-header">
+    <div>
+      <h2>{{ getModeLabel(mode) }} Dashboard</h2>
+      <p>{{ getModeDescription(mode) }}</p>
+    </div>
+
+    <div class="header-actions">
+      <a [routerLink]="['/', mode, 'scanner']" class="btn btn-outline">
+        {{ mode === 'options' ? 'Open Index Scan' : (mode === 'intraday' ? 'Open Momentum Scan' : 'Open Screener') }}
+      </a>
+      <button class="btn btn-primary" [disabled]="isScanning$ | async" (click)="startScan()">
+        <span class="btn-icon-label" *ngIf="!(isScanning$ | async)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          Run {{ getModeLabel(mode) }} Scan
+        </span>
+        <span *ngIf="isScanning$ | async">
+          Scanning ({{ (progress$ | async)?.percent || 0 }}%)...
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Market Regime Strip -->
+  <section class="card regime-strip" *ngIf="regime$ | async as regime">
+    <div class="regime-left">
+      <span class="badge" [ngClass]="regime.regime.toLowerCase()">
+        {{ regime.regime }} REGIME
+      </span>
+      <span class="font-mono nifty-val">NIFTY 50: ₹{{ regime.nifty_price }}</span>
+      <span class="guidance-text">{{ regime.guidance }}</span>
+    </div>
+    <a routerLink="/regime" class="link-btn">Regime Details →</a>
+  </section>
+
+  <!-- Live Scan Progress -->
+  <section class="card progress-card" *ngIf="(isScanning$ | async) && (progress$ | async) as prog">
+    <div class="progress-top">
+      <span class="font-mono">Analyzing: <strong>{{ prog.current_symbol }}</strong></span>
+      <span>{{ prog.completed }} / {{ prog.total }} ({{ prog.percent }}%)</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" [style.width.%]="prog.percent"></div>
+    </div>
+  </section>
+
+  <ng-container *ngIf="results$ | async as allResults">
+    <ng-container *ngIf="getModeResults(allResults, mode) as list">
+      <!-- Mode-Specific KPI Counters -->
+      <section class="kpi-grid">
+        <div class="card kpi-card">
+          <span class="kpi-label">{{ mode === 'options' ? 'INDICES ANALYZED' : 'STOCKS ANALYZED' }}</span>
+          <span class="kpi-val font-mono">{{ list.length }}</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">{{ mode === 'options' ? 'STRONG BIAS SETUPS' : 'PRIME BUYS' }}</span>
+          <span class="kpi-val font-mono text-success">{{ countPrime(list) }}</span>
+        </div>
+        <div class="card kpi-card" *ngIf="mode === 'intraday'">
+          <span class="kpi-label">HIGH VOLUME (&ge; 1.2x)</span>
+          <span class="kpi-val font-mono text-warn">{{ countHighVolume(list) }}</span>
+        </div>
+        <div class="card kpi-card" *ngIf="mode !== 'intraday'">
+          <span class="kpi-label">WATCHLIST</span>
+          <span class="kpi-val font-mono text-warn">{{ countWatch(list) }}</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">AVG QUANT SCORE</span>
+          <span class="kpi-val font-mono text-primary">{{ avgScore(list) }} / 10</span>
+        </div>
+      </section>
+
+      <!-- Mode-Specific Quick Sub-Module Links -->
+      <section class="quick-links-grid">
+        <a [routerLink]="['/', mode, 'scanner']" class="card quick-link-card">
+          <span class="ql-title">{{ mode === 'options' ? 'Index & Strike Scan' : (mode === 'intraday' ? 'Momentum Scanner' : 'Positional Screener') }}</span>
+          <span class="ql-desc">{{ mode === 'options' ? 'Scan NIFTY, BANK NIFTY, FINNIFTY & SENSEX' : (mode === 'intraday' ? 'Filter high-volume same-day movers' : 'Screen 3–15 day trend breakouts') }}</span>
+        </a>
+        <a [routerLink]="['/', mode, 'graphs']" class="card quick-link-card">
+          <span class="ql-title">{{ mode === 'options' ? 'Index Payoff Charts' : (mode === 'intraday' ? 'Intraday Charts' : 'Swing Charts') }}</span>
+          <span class="ql-desc">Visual entry, target, and stop-loss levels</span>
+        </a>
+        <a [routerLink]="['/', mode, 'reports']" class="card quick-link-card">
+          <span class="ql-title">{{ getModeLabel(mode) }} Report</span>
+          <span class="ql-desc">Setup classification summary &amp; CSV export</span>
+        </a>
+        <a [routerLink]="['/', mode, 'algorithm']" class="card quick-link-card">
+          <span class="ql-title">{{ getModeLabel(mode) }} Algorithm</span>
+          <span class="ql-desc">Mode-specific entry &amp; risk formulas</span>
+        </a>
+      </section>
+
+      <!-- Mode-Specific Top Setups Preview -->
+      <section class="table-wrap" *ngIf="list.length > 0; else emptyDash">
+        <div class="table-header-bar">
+          <span class="section-label">TOP {{ getModeLabel(mode) | uppercase }} SETUPS</span>
+          <a [routerLink]="['/', mode, 'scanner']" class="link-btn">View All ({{ list.length }}) →</a>
+        </div>
+
+        <!-- SWING TABLE -->
+        <table class="stokio-table" *ngIf="mode === 'swing'">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Category</th>
+              <th>Setup</th>
+              <th>CMP</th>
+              <th>20 EMA</th>
+              <th>Stop Loss</th>
+              <th>Target 1 (1.5R+)</th>
+              <th>Target 2 (2.5R)</th>
+              <th>R:R</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of list.slice(0, 6)" (click)="openDetail(s)">
+              <td>
+                <div class="symbol-cell">
+                  <span class="sym font-mono">{{ s.symbol }}</span>
+                  <span class="comp">{{ s.company_name }}</span>
+                </div>
+              </td>
+              <td><span class="badge" [ngClass]="s.category.toLowerCase()">{{ s.category.replace('_', ' ') }}</span></td>
+              <td>{{ s.setup_type.replace('_', ' ') }}</td>
+              <td class="font-mono">₹{{ s.indicators.price }}</td>
+              <td class="font-mono">₹{{ s.indicators.ema_20 }}</td>
+              <td class="font-mono text-danger">₹{{ s.trade_levels.stop_loss }}</td>
+              <td class="font-mono text-success">₹{{ s.trade_levels.target_1 }}</td>
+              <td class="font-mono text-success">₹{{ s.trade_levels.target_2 }}</td>
+              <td class="font-mono font-bold">{{ s.trade_levels.risk_reward_ratio }}x</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- INTRADAY TABLE -->
+        <table class="stokio-table" *ngIf="mode === 'intraday'">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Category</th>
+              <th>Score</th>
+              <th>CMP</th>
+              <th>Rel. Volume</th>
+              <th>RSI (14)</th>
+              <th>ATR</th>
+              <th>Intraday SL</th>
+              <th>Intraday Target</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of list.slice(0, 6)" (click)="openDetail(s)">
+              <td>
+                <div class="symbol-cell">
+                  <span class="sym font-mono">{{ s.symbol }}</span>
+                  <span class="comp">{{ s.company_name }}</span>
+                </div>
+              </td>
+              <td><span class="badge" [ngClass]="s.category.toLowerCase()">{{ s.category.replace('_', ' ') }}</span></td>
+              <td class="font-mono font-bold">{{ s.score }}/10</td>
+              <td class="font-mono">₹{{ s.indicators.price }}</td>
+              <td class="font-mono text-primary">{{ s.indicators.volume_ratio }}x</td>
+              <td class="font-mono">{{ s.indicators.rsi }}</td>
+              <td class="font-mono">₹{{ s.indicators.atr }}</td>
+              <td class="font-mono text-danger">₹{{ s.trade_levels.stop_loss }}</td>
+              <td class="font-mono text-success">₹{{ s.trade_levels.target_1 }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- OPTION TRADE TABLE -->
+        <table class="stokio-table" *ngIf="mode === 'options'">
+          <thead>
+            <tr>
+              <th>Index</th>
+              <th>Category</th>
+              <th>Spot Price</th>
+              <th>ATM Strike</th>
+              <th>CE / PE Bias</th>
+              <th>Expected Move (&plusmn;ATR)</th>
+              <th>Index SL</th>
+              <th>Index Target</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of list.slice(0, 6)" (click)="openDetail(s)">
+              <td>
+                <div class="symbol-cell">
+                  <span class="sym font-mono">{{ s.symbol }}</span>
+                  <span class="comp">{{ s.company_name }}</span>
+                </div>
+              </td>
+              <td><span class="badge" [ngClass]="s.category.toLowerCase()">{{ s.category.replace('_', ' ') }}</span></td>
+              <td class="font-mono">₹{{ s.indicators.price }}</td>
+              <td class="font-mono font-bold">{{ getAtmStrike(s.indicators.price) }}</td>
+              <td>{{ getOptionBias(s).label }}</td>
+              <td class="font-mono">&plusmn;₹{{ s.indicators.atr }}</td>
+              <td class="font-mono text-danger">₹{{ s.trade_levels.stop_loss }}</td>
+              <td class="font-mono text-success">₹{{ s.trade_levels.target_1 }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <ng-template #emptyDash>
+        <section class="card empty-card">
+          <h3>No {{ getModeLabel(mode) }} Setups Loaded Yet</h3>
+          <p>Click <strong>Run {{ getModeLabel(mode) }} Scan</strong> above to populate your {{ getModeLabel(mode) }} dashboard, charts, and reports.</p>
+          <button class="btn btn-primary" (click)="startScan()" [disabled]="isScanning$ | async">
+            Run {{ getModeLabel(mode) }} Scan
+          </button>
+        </section>
+      </ng-template>
+    </ng-container>
+  </ng-container>
+</div>
