@@ -329,6 +329,10 @@ export class ScanStateService {
     this.selectedStockSubject.next(stock);
   }
 
+  analyzeSingleStock(symbol: string) {
+    return this.scannerService.analyzeSingleStock(symbol, this.activeModeSubject.value);
+  }
+
   closeStockDetail(): void {
     this.selectedStockSubject.next(null);
   }

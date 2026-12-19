@@ -124,6 +124,32 @@
         </svg>
       </button>
 
+      <div class="topbar-search">
+        <div class="topbar-search-box">
+          <svg class="search-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input
+            #stockSearchInput
+            type="text"
+            class="topbar-search-input"
+            placeholder="Search any NSE stock (e.g. SWIGGY, ZOMATO, TCS)..."
+            (input)="stockSearchError = ''"
+            (keydown.enter)="searchStock(stockSearchInput.value)"
+          />
+          <button
+            type="button"
+            class="topbar-search-btn"
+            [disabled]="stockSearchLoading"
+            (click)="searchStock(stockSearchInput.value)"
+          >
+            {{ stockSearchLoading ? 'Loading...' : 'Open' }}
+          </button>
+        </div>
+        <span class="topbar-search-err" *ngIf="stockSearchError">{{ stockSearchError }}</span>
+      </div>
+
       <div class="topbar-right">
         <a routerLink="/regime" class="regime-pill" *ngIf="regime$ | async as regime"
           [ngClass]="regime.regime.toLowerCase()">

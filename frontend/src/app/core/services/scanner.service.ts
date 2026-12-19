@@ -64,6 +64,11 @@ export class ScannerService {
     return this.http.post<{ cancelled: boolean }>(`${this.baseUrl}/scanner/cancel`, {});
   }
 
+  analyzeSingleStock(symbol: string, mode = 'swing'): Observable<StockAnalysis> {
+    const clean = encodeURIComponent(symbol.trim().toUpperCase());
+    return this.http.get<StockAnalysis>(`${this.baseUrl}/scanner/stock/${clean}?mode=${encodeURIComponent(mode)}`);
+  }
+
   streamScan(request: ScanRequest): Observable<ScanEvent> {
     return new Observable<ScanEvent>(observer => {
       const controller = new AbortController();

@@ -1,6 +1,15 @@
+.workspace-embedded {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .controls-card {
-  margin-bottom: 12px;
-  padding: 10px 14px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  flex-shrink: 0;
 }
 
 .controls-top {
@@ -76,13 +85,43 @@
   color: var(--prime-buy) !important;
 }
 
+.embedded-normal-wrap {
+  flex: 1;
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+
+  app-tv-chart-pane {
+    flex: 1;
+    min-height: 0;
+    display: block;
+    height: 100%;
+  }
+}
+
 .embedded-grid-4 {
+  flex: 1;
+  min-height: 520px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 
   @media (max-width: 768px) {
     grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-auto-rows: 320px;
+  }
+}
+
+.embedded-cell {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+
+  app-tv-chart-pane {
+    display: block;
+    height: 100%;
   }
 }
 
@@ -187,4 +226,3 @@
   border-bottom: 1px solid var(--border-color);
   overflow: hidden;
 }
-

@@ -3,11 +3,13 @@ import asyncio
 from fastapi import APIRouter, HTTPException, Query
 from sse_starlette.sse import EventSourceResponse
 
-from app.domain.models import ScanRequest, ScanResponse, RegimeAnalysis
+from app.domain.models import ScanRequest, ScanResponse, RegimeAnalysis, StockAnalysis
 from app.services.scanner_service import scanner_service
 from app.services.universe_service import get_available_indices, get_index_constituents
 from app.services.data_provider import DataProvider
 from app.engine.regime_engine import analyze_market_regime
+from app.engine.indicators import add_indicators
+from app.engine.scoring_engine import evaluate_stock
 
 router = APIRouter(prefix="/scanner", tags=["scanner"])
 
@@ -96,4 +98,38 @@ async def get_symbol_history(
         })
 
     return {"symbol": symbol, "interval": interval, "candles": candles}
+
+
+@router.get("/stock/{symbol}", response_model=StockAnalysis)
+async def analyze_single_stock(
+    symbol: str,
+    mode: str = Query(default="swing", description="Trading mode: swing, intraday, or options"),
+):
+    """Fetches and evaluates any individual NSE/BSE stock or index symbol (e.g. SWIGGY or SWIGGY.NS)."""
+    raw = symbol.strip().upper()
+    if not raw:
+        raise HTTPException(status_code=400, detail="Symbol is required")
+
+    candidates = [raw] if (raw.endswith(".NS") or raw.endswith(".BO") or raw.startswith("^")) else [f"{raw}.NS", raw]
+    loop = asyncio.get_event_loop()
+
+    df = None
+    resolved_sym = candidates[0]
+    for cand in candidates:
+        fetched = await loop.run_in_executor(None, DataProvider.fetch_ticker_data, cand, "6mo", "1d")
+        if fetched is not None and len(fetched) >= 15:
+            df = fetched
+            resolved_sym = cand
+            break
+
+    if df is None or df.empty:
+        raise HTTPException(status_code=404, detail=f"No market data found for '{symbol}'")
+
+    df_nifty = await loop.run_in_executor(None, DataProvider.fetch_nifty_50)
+    regime = analyze_market_regime(df_nifty) if (df_nifty is not None and not df_nifty.empty) else None
+
+    df_calc = add_indicators(df)
+    clean_name = resolved_sym.replace(".NS", "").replace(".BO", "")
+    analysis = evaluate_stock(resolved_sym, df_calc, company_name=clean_name, regime=regime, mode=mode)
+    return analysis
 

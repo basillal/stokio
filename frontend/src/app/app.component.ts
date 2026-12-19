@@ -15,6 +15,8 @@ export class AppComponent implements OnInit, OnDestroy {
   watchlist$ = this.scanState.watchlist$;
   mobileMenuOpen = false;
   showShell = false;
+  stockSearchLoading = false;
+  stockSearchError = '';
   private routerSub?: Subscription;
 
   constructor(
@@ -85,5 +87,24 @@ export class AppComponent implements OnInit, OnDestroy {
 
   closeMobileMenu(): void {
     this.mobileMenuOpen = false;
+  }
+
+  searchStock(rawSymbol: string): void {
+    const sym = (rawSymbol || '').trim().toUpperCase();
+    if (!sym || this.stockSearchLoading) {
+      return;
+    }
+    this.stockSearchLoading = true;
+    this.stockSearchError = '';
+    this.scanState.analyzeSingleStock(sym).subscribe({
+      next: (stock) => {
+        this.stockSearchLoading = false;
+        this.scanState.openStockDetail(stock);
+      },
+      error: (err) => {
+        this.stockSearchLoading = false;
+        this.stockSearchError = err?.error?.detail || `Could not find "${sym}"`;
+      }
+    });
   }
 }
