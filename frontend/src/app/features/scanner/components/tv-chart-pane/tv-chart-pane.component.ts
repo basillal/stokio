@@ -144,6 +144,7 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
   private isDrawing = false;
   private isDraggingSelected = false;
   private dragLastPos: { x: number; y: number } | null = null;
+  private dragOriginPixels: { x: number; y: number }[] = [];
   private keydownHandler = (e: KeyboardEvent) => this.onKeyDown(e);
 
   // Inline text writer
@@ -182,9 +183,10 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
   private syncResetTimer?: ReturnType<typeof setTimeout>;
   private rafId: number | null = null;
   private lastOhlcEmitAt = 0;
+  private chartAbort?: AbortController;
   private cachedDayBreaks: { index: number; label: string; width: number }[] = [];
 
-  constructor(private scannerService: ScannerService, private ngZone: NgZone) {}
+  constructor(private scannerService: ScannerService, private ngZone: NgZone) { }
 
   ngAfterViewInit(): void {
     this.viewReady = true;
@@ -222,6 +224,11 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
 
   ngOnDestroy(): void {
     window.removeEventListener('keydown', this.keydownHandler);
+    this.chartAbort?.abort();
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
     this.stopReplayTimer();
     this.dataSub?.unsubscribe();
     this.resizeObserver?.disconnect();
@@ -564,11 +571,11 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     }
   }
 
-  private toDrawPoint(x: number, y: number): DrawPoint {
+  private toDrawPoint(x: number, y: number, skipSnap = false): DrawPoint {
     const canvas = this.drawCanvas.nativeElement;
     const w = canvas.width || 1;
     const h = canvas.height || 1;
-    const snapped = this.snapPoint(x, y);
+    const snapped = skipSnap ? { x, y } : this.snapPoint(x, y);
     const price = this.candleSeries?.coordinateToPrice(snapped.y);
     const rawTime = this.chart?.timeScale().coordinateToTime(snapped.x);
     let time: number | null = typeof rawTime === 'number' ? rawTime : null;
@@ -684,6 +691,7 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
       if (hit !== null) {
         this.isDraggingSelected = true;
         this.dragLastPos = { x: rawX, y: rawY };
+        this.dragOriginPixels = this.drawings[hit].points.map((p) => this.toPixelPoint(p));
       }
       this.redrawCanvas();
       return;
@@ -747,15 +755,13 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     let rawY = e.clientY - rect.top;
 
     if (this.isDraggingSelected && this.selectedDrawingIndex !== null && this.dragLastPos) {
-      const dx = rawX - this.dragLastPos.x;
-      const dy = rawY - this.dragLastPos.y;
-      this.dragLastPos = { x: rawX, y: rawY };
+      const totalDx = rawX - this.dragLastPos.x;
+      const totalDy = rawY - this.dragLastPos.y;
       const item = this.drawings[this.selectedDrawingIndex];
-      if (item) {
-        item.points = item.points.map((p) => {
-          const pix = this.toPixelPoint(p);
-          return this.toDrawPoint(pix.x + dx, pix.y + dy);
-        });
+      if (item && this.dragOriginPixels.length === item.points.length) {
+        item.points = this.dragOriginPixels.map((orig) =>
+          this.toDrawPoint(orig.x + totalDx, orig.y + totalDy, true)
+        );
         this.redrawCanvas();
       }
       return;
@@ -797,6 +803,7 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     if (this.isDraggingSelected) {
       this.isDraggingSelected = false;
       this.dragLastPos = null;
+      this.dragOriginPixels = [];
       this.emitDrawings();
       return;
     }
@@ -1044,7 +1051,34 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
       });
       this.resizeObserver.observe(el);
 
-      el.addEventListener('wheel', () => this.scheduleRedraw(), { passive: true });
+      this.chartAbort?.abort();
+      this.chartAbort = new AbortController();
+      const sig = this.chartAbort.signal;
+      let isChartDragging = false;
+
+      el.addEventListener('wheel', () => this.scheduleRedraw(), { passive: true, signal: sig });
+      el.addEventListener('dblclick', () => this.scheduleRedraw(), { passive: true, signal: sig });
+      el.addEventListener(
+        'pointerdown',
+        () => {
+          isChartDragging = true;
+        },
+        { passive: true, signal: sig }
+      );
+      window.addEventListener(
+        'pointermove',
+        () => {
+          if (isChartDragging) this.scheduleRedraw();
+        },
+        { passive: true, signal: sig }
+      );
+      const stopDrag = () => {
+        if (!isChartDragging) return;
+        isChartDragging = false;
+        this.scheduleRedraw();
+      };
+      window.addEventListener('pointerup', stopDrag, { passive: true, signal: sig });
+      window.addEventListener('pointercancel', stopDrag, { passive: true, signal: sig });
     });
   }
 
@@ -1347,10 +1381,10 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     this.volumeSeries?.setData(
       this.showVolume && hasVol
         ? list.map((c) => ({
-            time: c.time as UTCTimestamp,
-            value: c.volume || 0,
-            color: c.close >= c.open ? 'rgba(22, 163, 74, 0.65)' : 'rgba(220, 38, 38, 0.65)'
-          }))
+          time: c.time as UTCTimestamp,
+          value: c.volume || 0,
+          color: c.close >= c.open ? 'rgba(22, 163, 74, 0.65)' : 'rgba(220, 38, 38, 0.65)'
+        }))
         : []
     );
 
