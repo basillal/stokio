@@ -212,6 +212,12 @@
   }
 }
 
+.help-tip {
+  text-decoration: underline dotted rgba(100, 116, 139, 0.55);
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
 .intel-section {
   margin-top: 16px;
   padding-top: 14px;

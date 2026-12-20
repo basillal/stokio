@@ -51,64 +51,64 @@
       <aside class="split-details-col">
         <h4 class="subhead">Trade Setup Levels</h4>
         <div class="metrics-grid">
-          <div class="metric-box">
-            <span class="label">Entry Price</span>
+          <div class="metric-box" title="Current Market Price / Suggested Entry Price to buy the stock">
+            <span class="label help-tip">Entry Price</span>
             <span class="val font-mono">₹{{ stock.indicators.price }}</span>
           </div>
-          <div class="metric-box">
-            <span class="label">Stop Loss</span>
+          <div class="metric-box" title="Safety exit price: sell here if the stock falls to limit your loss">
+            <span class="label help-tip">Stop Loss</span>
             <span class="val font-mono text-danger">₹{{ stock.trade_levels.stop_loss }}</span>
           </div>
-          <div class="metric-box">
-            <span class="label">Target 1</span>
+          <div class="metric-box" title="First profit-booking target (aims for at least 1.5x your risk)">
+            <span class="label help-tip">Target 1</span>
             <span class="val font-mono text-success">₹{{ stock.trade_levels.target_1 }}</span>
           </div>
-          <div class="metric-box">
-            <span class="label">Target 2</span>
+          <div class="metric-box" title="Extended profit target (aims for 2.5x your risk if momentum continues)">
+            <span class="label help-tip">Target 2</span>
             <span class="val font-mono text-success">₹{{ stock.trade_levels.target_2 }}</span>
           </div>
-          <div class="metric-box">
-            <span class="label">Risk / Reward</span>
+          <div class="metric-box" title="Risk-to-Reward Ratio: Potential profit at Target 1 divided by risk to Stop Loss (e.g. 1.5x = ₹1.50 reward per ₹1 risked)">
+            <span class="label help-tip">Risk / Reward</span>
             <span class="val font-mono font-bold">{{ stock.trade_levels.risk_reward_ratio }}x</span>
           </div>
-          <div class="metric-box">
-            <span class="label">Score</span>
+          <div class="metric-box" title="Overall Quant Score out of 10 combining trend, RSI, MACD, volume, and setup quality">
+            <span class="label help-tip">Score</span>
             <span class="val font-mono">{{ stock.score }} / 10</span>
           </div>
         </div>
 
         <h4 class="subhead">Technical Indicators</h4>
         <div class="tech-grid">
-          <div class="tech-item">
-            <span class="dim">20 EMA</span>
+          <div class="tech-item" title="20-Day Exponential Moving Average: short-term trend line; price above 20 EMA is bullish">
+            <span class="dim help-tip">20 EMA</span>
             <span class="font-mono">₹{{ stock.indicators.ema_20 }}</span>
           </div>
-          <div class="tech-item">
-            <span class="dim">50 EMA</span>
+          <div class="tech-item" title="50-Day Exponential Moving Average: medium-term trend direction">
+            <span class="dim help-tip">50 EMA</span>
             <span class="font-mono">₹{{ stock.indicators.ema_50 }}</span>
           </div>
-          <div class="tech-item">
-            <span class="dim">200 EMA</span>
+          <div class="tech-item" title="200-Day Exponential Moving Average: long-term trend; above 200 EMA = long-term uptrend">
+            <span class="dim help-tip">200 EMA</span>
             <span class="font-mono">₹{{ stock.indicators.ema_200 }}</span>
           </div>
-          <div class="tech-item">
-            <span class="dim">RSI (14)</span>
+          <div class="tech-item" title="Relative Strength Index (14): momentum 0–100. 50–68 = healthy bullish momentum; >70 = overbought; <30 = oversold">
+            <span class="dim help-tip">RSI (14)</span>
             <span class="font-mono">{{ stock.indicators.rsi }}</span>
           </div>
-          <div class="tech-item">
-            <span class="dim">MACD</span>
+          <div class="tech-item" title="Moving Average Convergence Divergence: positive / rising MACD signals bullish momentum">
+            <span class="dim help-tip">MACD</span>
             <span class="font-mono">{{ stock.indicators.macd }}</span>
           </div>
-          <div class="tech-item">
-            <span class="dim">ATR (14)</span>
+          <div class="tech-item" title="Average True Range (14): average daily price movement in ₹ (volatility)">
+            <span class="dim help-tip">ATR (14)</span>
             <span class="font-mono">₹{{ stock.indicators.atr }}</span>
           </div>
-          <div class="tech-item">
-            <span class="dim">20D Support</span>
+          <div class="tech-item" title="20-Day Support: price floor where buyers stepped in over the last 20 days">
+            <span class="dim help-tip">20D Support</span>
             <span class="font-mono">₹{{ stock.indicators.support_20d }}</span>
           </div>
-          <div class="tech-item">
-            <span class="dim">20D Resistance</span>
+          <div class="tech-item" title="20-Day Resistance: price ceiling where sellers appeared; breaking above this signals a Breakout">
+            <span class="dim help-tip">20D Resistance</span>
             <span class="font-mono">₹{{ stock.indicators.resistance_20d }}</span>
           </div>
         </div>
@@ -182,12 +182,12 @@
               <span class="dim">Market Cap</span>
               <span class="font-mono">{{ f.market_cap_cr ? ('₹' + (f.market_cap_cr | number) + ' Cr') : 'N/A' }}</span>
             </div>
-            <div class="tech-item">
-              <span class="dim">P/E Ratio</span>
+            <div class="tech-item" title="Price-to-Earnings Ratio: stock price divided by earnings per share">
+              <span class="dim help-tip">P/E Ratio</span>
               <span class="font-mono">{{ f.pe_ratio ?? 'N/A' }}</span>
             </div>
-            <div class="tech-item">
-              <span class="dim">Vol Ratio</span>
+            <div class="tech-item" title="Volume Ratio: Today's volume divided by 20-day average volume (e.g. 2.0x = double normal volume)">
+              <span class="dim help-tip">Vol Ratio</span>
               <span class="font-mono">{{ stock.indicators.volume_ratio }}x</span>
             </div>
             <div class="tech-item" *ngIf="f.day_high != null">

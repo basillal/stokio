@@ -186,19 +186,19 @@
           <thead>
             <tr>
               <th>Symbol / Name</th>
-              <th *ngIf="activeMode !== 'options'">Category</th>
-              <th *ngIf="activeMode === 'swing'">Setup</th>
-              <th *ngIf="activeMode === 'intraday'">Vol Ratio</th>
-              <th *ngIf="activeMode === 'options'">Option Bias</th>
-              <th *ngIf="activeMode === 'options'">Est. ATM Strike</th>
-              <th>Score</th>
-              <th>Price</th>
-              <th *ngIf="activeMode !== 'options'">Stop Loss</th>
-              <th *ngIf="activeMode !== 'options'">Target 1</th>
-              <th *ngIf="activeMode === 'options'">ATR Move</th>
-              <th>Risk %</th>
-              <th>R:R</th>
-              <th>RSI</th>
+              <th *ngIf="activeMode !== 'options'" title="Signal strength: Prime Buy, Watchlist, or High Risk">Category</th>
+              <th *ngIf="activeMode === 'swing'" title="Detected price-action pattern (Breakout, Support Bounce, Momentum)">Setup</th>
+              <th *ngIf="activeMode === 'intraday'" title="Volume Ratio: Today's volume divided by 20-day average volume">Vol Ratio</th>
+              <th *ngIf="activeMode === 'options'" title="Recommended Call (CE) or Put (PE) directional bias">Option Bias</th>
+              <th *ngIf="activeMode === 'options'" title="At-The-Money Strike Price closest to current Spot">Est. ATM Strike</th>
+              <th title="Overall Quant Score out of 10">Score</th>
+              <th title="Current Market Price">Price</th>
+              <th *ngIf="activeMode !== 'options'" title="Safety exit price to limit loss">Stop Loss</th>
+              <th *ngIf="activeMode !== 'options'" title="First profit-booking target (1.5x+ risk)">Target 1</th>
+              <th *ngIf="activeMode === 'options'" title="Expected price swing based on Average True Range (ATR)">ATR Move</th>
+              <th title="Percentage loss from Entry Price to Stop Loss">Risk %</th>
+              <th title="Risk-to-Reward Ratio: Potential profit at Target 1 divided by risk to Stop Loss">R:R</th>
+              <th title="Relative Strength Index (14): 50–68 = healthy bullish momentum">RSI</th>
               <th>Actions</th>
             </tr>
           </thead>
