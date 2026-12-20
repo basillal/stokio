@@ -12,6 +12,34 @@ export interface CandlePoint {
   volume: number;
 }
 
+export interface StockNewsItem {
+  title: string;
+  publisher: string;
+  link: string;
+  published_at: string;
+}
+
+export interface StockFundamentals {
+  sector: string;
+  industry: string;
+  market_cap_cr: number | null;
+  pe_ratio: number | null;
+  week_52_high: number | null;
+  week_52_low: number | null;
+  day_high: number | null;
+  day_low: number | null;
+  prev_open: number | null;
+  prev_high: number | null;
+  prev_low: number | null;
+  prev_close: number | null;
+}
+
+export interface StockIntelResponse {
+  symbol: string;
+  fundamentals: StockFundamentals;
+  news: StockNewsItem[];
+}
+
 export interface ScanEvent {
   type: 'status' | 'universe_ready' | 'regime' | 'progress' | 'stock_analyzed' | 'complete' | 'error';
   message?: string;
@@ -67,6 +95,11 @@ export class ScannerService {
   analyzeSingleStock(symbol: string, mode = 'swing'): Observable<StockAnalysis> {
     const clean = encodeURIComponent(symbol.trim().toUpperCase());
     return this.http.get<StockAnalysis>(`${this.baseUrl}/scanner/stock/${clean}?mode=${encodeURIComponent(mode)}`);
+  }
+
+  getStockIntel(symbol: string): Observable<StockIntelResponse> {
+    const clean = encodeURIComponent(symbol.trim().toUpperCase());
+    return this.http.get<StockIntelResponse>(`${this.baseUrl}/scanner/intel/${clean}`);
   }
 
   streamScan(request: ScanRequest): Observable<ScanEvent> {

@@ -211,3 +211,142 @@
     }
   }
 }
+
+.intel-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+}
+
+.intel-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+
+  .subhead {
+    margin: 0;
+  }
+}
+
+.risk-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.risk-input {
+  width: 72px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border-control);
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--text-main);
+  background: var(--bg-table-head);
+}
+
+.pos-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.pos-item {
+  background: var(--bg-table-head);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  .dim {
+    font-size: 9.5px;
+    color: var(--text-muted);
+  }
+
+  strong {
+    font-size: 12px;
+    color: var(--text-main);
+  }
+}
+
+.range-52w {
+  margin-top: 10px;
+}
+
+.range-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+
+.range-track {
+  position: relative;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #fca5a5 0%, #fde68a 50%, #86efac 100%);
+}
+
+.range-marker {
+  position: absolute;
+  top: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--kjt-primary);
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transform: translateX(-50%);
+}
+
+.news-loading,
+.news-empty {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 6px 0;
+}
+
+.news-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.news-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-table-head);
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--kjt-primary);
+    background: #ffffff;
+  }
+
+  .news-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-main);
+    line-height: 1.35;
+  }
+
+  .news-meta {
+    font-size: 10px;
+    color: var(--text-muted);
+    display: flex;
+    gap: 5px;
+  }
+}

@@ -77,11 +77,17 @@
           <button type="button" class="ind-item" *ngIf="matchesSearch('Supertrend')" [class.on]="showSupertrend" (click)="toggleIndicator('supertrend')">
             <span>Supertrend (10, 3)</span><span class="dot green"></span>
           </button>
-          <button type="button" class="ind-item" *ngIf="matchesSearch('Pivot Points')" [class.on]="showPivots" (click)="toggleIndicator('pivots')">
-            <span>Pivots Traditional</span><span class="dot amber"></span>
+          <button type="button" class="ind-item" *ngIf="matchesSearch('Support Resistance Crucial')" [class.on]="showKeyLevels" (click)="toggleIndicator('keyLevels')">
+            <span>Support / Resistance / Crucial</span><span class="dot purple"></span>
           </button>
-          <button type="button" class="ind-item" *ngIf="matchesSearch('Prev High Low')" [class.on]="showPrevDayHL" (click)="toggleIndicator('pdhl')">
-            <span>Prev High / Low</span><span class="dot green"></span>
+          <button type="button" class="ind-item" *ngIf="matchesSearch('Day Separators')" [class.on]="showDaySeparators" (click)="toggleIndicator('daySep')">
+            <span>Day-Wise Separators</span><span class="dot gray"></span>
+          </button>
+          <button type="button" class="ind-item" *ngIf="matchesSearch('Pivot Points')" [class.on]="showPivots" (click)="toggleIndicator('pivots')">
+            <span>Pivots (P · R1/R2 · S1/S2)</span><span class="dot amber"></span>
+          </button>
+          <button type="button" class="ind-item" *ngIf="matchesSearch('Day High Low Prev Open Close')" [class.on]="showPrevDayHL" (click)="toggleIndicator('pdhl')">
+            <span>Day H/L &amp; Prev O/H/L/C</span><span class="dot green"></span>
           </button>
           <button type="button" class="ind-item" *ngIf="matchesSearch('Volume')" [class.on]="showVolume" (click)="toggleIndicator('vol')">
             <span>Volume</span><span class="dot gray"></span>
@@ -150,6 +156,16 @@
           <circle cx="15" cy="11" r="1.5"/>
         </svg>
         <span>Breakout</span>
+      </button>
+
+      <!-- Support / Resistance / Crucial Point -->
+      <button type="button" class="tv-ind-btn" [class.active]="showKeyLevels" (click)="toggleKeyLevels()" title="Toggle Support, Resistance & Crucial Point Lines">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+        <span>Levels</span>
       </button>
 
       <!-- Undo / Redo / Delete Selected -->
@@ -343,7 +359,9 @@
       class="pane-body"
       [style.height.px]="fillContainer ? null : height"
       (mouseenter)="onPanePointerEnter()"
-      (mouseleave)="onPanePointerLeave()">
+      (mouseleave)="onPanePointerLeave()"
+      (mousemove)="onPaneInteraction()"
+      (wheel)="onPaneInteraction()">
       <div #chartContainer class="tv-canvas"></div>
 
       <canvas

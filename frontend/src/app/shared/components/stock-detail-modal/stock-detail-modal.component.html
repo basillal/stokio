@@ -140,6 +140,118 @@
             </ul>
           </div>
         </div>
+
+        <!-- Quick Position Size / Risk Calculator -->
+        <div class="intel-section" *ngIf="getPositionSize(stock) as pos">
+          <div class="intel-head-row">
+            <h4 class="subhead">Position Size Calculator</h4>
+            <label class="risk-input-wrap">
+              <span>Risk ₹</span>
+              <input type="number" class="risk-input font-mono" [(ngModel)]="riskBudget" min="100" step="500" />
+            </label>
+          </div>
+          <div class="pos-grid">
+            <div class="pos-item">
+              <span class="dim">Qty to Buy</span>
+              <strong class="font-mono">{{ pos.qty }} sh</strong>
+            </div>
+            <div class="pos-item">
+              <span class="dim">Capital Needed</span>
+              <strong class="font-mono">₹{{ pos.capital | number }}</strong>
+            </div>
+            <div class="pos-item">
+              <span class="dim">Profit @ T1</span>
+              <strong class="font-mono text-success">+₹{{ pos.profitT1 | number }}</strong>
+            </div>
+            <div class="pos-item">
+              <span class="dim">Profit @ T2</span>
+              <strong class="font-mono text-success">+₹{{ pos.profitT2 | number }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Market Fundamentals & 52-Week Range -->
+        <div class="intel-section" *ngIf="intel?.fundamentals as f">
+          <h4 class="subhead">Market Fundamentals</h4>
+          <div class="tech-grid">
+            <div class="tech-item">
+              <span class="dim">Sector</span>
+              <span>{{ f.sector }}</span>
+            </div>
+            <div class="tech-item">
+              <span class="dim">Market Cap</span>
+              <span class="font-mono">{{ f.market_cap_cr ? ('₹' + (f.market_cap_cr | number) + ' Cr') : 'N/A' }}</span>
+            </div>
+            <div class="tech-item">
+              <span class="dim">P/E Ratio</span>
+              <span class="font-mono">{{ f.pe_ratio ?? 'N/A' }}</span>
+            </div>
+            <div class="tech-item">
+              <span class="dim">Vol Ratio</span>
+              <span class="font-mono">{{ stock.indicators.volume_ratio }}x</span>
+            </div>
+            <div class="tech-item" *ngIf="f.day_high != null">
+              <span class="dim">Day High</span>
+              <span class="font-mono text-success">₹{{ f.day_high }}</span>
+            </div>
+            <div class="tech-item" *ngIf="f.day_low != null">
+              <span class="dim">Day Low</span>
+              <span class="font-mono text-danger">₹{{ f.day_low }}</span>
+            </div>
+            <div class="tech-item" *ngIf="f.prev_high != null">
+              <span class="dim">Prev High</span>
+              <span class="font-mono">₹{{ f.prev_high }}</span>
+            </div>
+            <div class="tech-item" *ngIf="f.prev_low != null">
+              <span class="dim">Prev Low</span>
+              <span class="font-mono">₹{{ f.prev_low }}</span>
+            </div>
+            <div class="tech-item" *ngIf="f.prev_open != null">
+              <span class="dim">Prev Open</span>
+              <span class="font-mono">₹{{ f.prev_open }}</span>
+            </div>
+            <div class="tech-item" *ngIf="f.prev_close != null">
+              <span class="dim">Prev Close</span>
+              <span class="font-mono">₹{{ f.prev_close }}</span>
+            </div>
+          </div>
+
+          <div class="range-52w" *ngIf="f.week_52_low && f.week_52_high">
+            <div class="range-labels font-mono">
+              <span>52W Low: ₹{{ f.week_52_low }}</span>
+              <span>52W High: ₹{{ f.week_52_high }}</span>
+            </div>
+            <div class="range-track">
+              <div
+                class="range-marker"
+                [style.left.%]="get52WPositionPct(stock.indicators.price, f.week_52_low, f.week_52_high)">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Latest News -->
+        <div class="intel-section">
+          <h4 class="subhead">Latest News</h4>
+          <div class="news-loading" *ngIf="intelLoading">Loading latest headlines...</div>
+          <div class="news-empty" *ngIf="!intelLoading && (!intel || intel.news.length === 0)">
+            No recent news headlines found for {{ stock.symbol }}.
+          </div>
+          <div class="news-list" *ngIf="!intelLoading && intel?.news?.length">
+            <a
+              *ngFor="let n of intel!.news"
+              class="news-item"
+              [href]="n.link || null"
+              target="_blank"
+              rel="noopener noreferrer">
+              <span class="news-title">{{ n.title }}</span>
+              <span class="news-meta">
+                <span>{{ n.publisher }}</span>
+                <span *ngIf="n.published_at">· {{ n.published_at }}</span>
+              </span>
+            </a>
+          </div>
+        </div>
       </aside>
     </div>
   </div>

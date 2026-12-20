@@ -108,8 +108,10 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
   showBB = false;
   showVwap = false;
   showSupertrend = false;
-  showPivots = false;
-  showPrevDayHL = false;
+  showPivots = true;
+  showPrevDayHL = true;
+  showKeyLevels = true;
+  showDaySeparators = true;
   showVolume = true;
   showTradeFlow = true;
   showBreakoutLines = true;
@@ -177,6 +179,7 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
   private isApplyingExternalSync = false;
   private isPointerInside = false;
   private syncResetTimer?: ReturnType<typeof setTimeout>;
+  private rafId: number | null = null;
 
   constructor(private scannerService: ScannerService) {}
 
@@ -250,8 +253,18 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     this.redrawCanvas();
   }
 
+  toggleKeyLevels(): void {
+    this.showKeyLevels = !this.showKeyLevels;
+    this.renderIndicators();
+  }
+
+  toggleDaySeparators(): void {
+    this.showDaySeparators = !this.showDaySeparators;
+    this.redrawCanvas();
+  }
+
   toggleIndicator(
-    name: 'ema20' | 'ema50' | 'ema200' | 'sma20' | 'bb' | 'vwap' | 'supertrend' | 'pivots' | 'pdhl' | 'vol' | 'rsi' | 'macd'
+    name: 'ema20' | 'ema50' | 'ema200' | 'sma20' | 'bb' | 'vwap' | 'supertrend' | 'pivots' | 'pdhl' | 'keyLevels' | 'daySep' | 'vol' | 'rsi' | 'macd'
   ): void {
     if (name === 'ema20') this.showEma20 = !this.showEma20;
     if (name === 'ema50') this.showEma50 = !this.showEma50;
@@ -262,6 +275,12 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     if (name === 'supertrend') this.showSupertrend = !this.showSupertrend;
     if (name === 'pivots') this.showPivots = !this.showPivots;
     if (name === 'pdhl') this.showPrevDayHL = !this.showPrevDayHL;
+    if (name === 'keyLevels') this.showKeyLevels = !this.showKeyLevels;
+    if (name === 'daySep') {
+      this.showDaySeparators = !this.showDaySeparators;
+      this.redrawCanvas();
+      return;
+    }
     if (name === 'vol') this.showVolume = !this.showVolume;
     if (name === 'rsi') this.showRsi = !this.showRsi;
     if (name === 'macd') this.showMacd = !this.showMacd;
@@ -279,6 +298,8 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
       (this.showSupertrend ? 1 : 0) +
       (this.showPivots ? 1 : 0) +
       (this.showPrevDayHL ? 1 : 0) +
+      (this.showKeyLevels ? 1 : 0) +
+      (this.showDaySeparators ? 1 : 0) +
       (this.showVolume ? 1 : 0) +
       (this.showRsi ? 1 : 0) +
       (this.showMacd ? 1 : 0)
@@ -799,6 +820,18 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     this.isPointerInside = false;
   }
 
+  onPaneInteraction(): void {
+    this.scheduleRedraw();
+  }
+
+  private scheduleRedraw(): void {
+    if (this.rafId !== null) return;
+    this.rafId = requestAnimationFrame(() => {
+      this.rafId = null;
+      this.redrawCanvas();
+    });
+  }
+
   syncTimeRange(range: VisibleTimeWindow): void {
     if (!this.chart || !range || this.isPointerInside) return;
     try {
@@ -916,23 +949,38 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     this.chart.priceScale('macd').applyOptions({ scaleMargins: { top: 0.8, bottom: 0.02 } });
 
     this.chart.subscribeCrosshairMove((param) => {
+      this.scheduleRedraw();
       if (!param || !this.candleSeries) return;
       const bar = param.seriesData.get(this.candleSeries) as
         | { open: number; high: number; low: number; close: number }
         | undefined;
       if (bar) {
-        this.ohlc = { o: bar.open, h: bar.high, l: bar.low, c: bar.close };
+        if (
+          !this.ohlc ||
+          this.ohlc.o !== bar.open ||
+          this.ohlc.h !== bar.high ||
+          this.ohlc.l !== bar.low ||
+          this.ohlc.c !== bar.close
+        ) {
+          this.ohlc = { o: bar.open, h: bar.high, l: bar.low, c: bar.close };
+        }
       } else {
         const list = this.getActiveCandles();
         if (list.length > 0) {
           const last = list[list.length - 1];
-          this.ohlc = { o: last.open, h: last.high, l: last.low, c: last.close };
+          if (!this.ohlc || this.ohlc.c !== last.close || this.ohlc.o !== last.open) {
+            this.ohlc = { o: last.open, h: last.high, l: last.low, c: last.close };
+          }
         }
       }
     });
 
+    this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+      this.scheduleRedraw();
+    });
+
     this.chart.timeScale().subscribeVisibleTimeRangeChange((range) => {
-      requestAnimationFrame(() => this.redrawCanvas());
+      this.scheduleRedraw();
       if (this.isApplyingExternalSync || !this.isPointerInside || !range) return;
       const from = Number(range.from);
       const to = Number(range.to);
@@ -966,6 +1014,10 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (this.showDaySeparators) {
+      this.drawDaySeparatorsOverlay(ctx, canvas);
+    }
 
     if (this.showTradeFlow) {
       this.drawTradeFlowOverlay(ctx, canvas);
@@ -1272,28 +1324,59 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
       }
       this.indicatorPriceLines = [];
 
-      if (this.showPrevDayHL && list.length > 2) {
-        const slice = list.slice(-40, -1);
-        const pdh = Math.max(...slice.map((c) => c.high));
-        const pdl = Math.min(...slice.map((c) => c.low));
+      if (this.showKeyLevels && list.length > 5) {
+        const recent = list.slice(-60);
+        const sup =
+          this.stock && this.stock.indicators.support_20d > 0
+            ? this.stock.indicators.support_20d
+            : Math.min(...recent.map((c) => c.low));
+        const res =
+          this.stock && this.stock.indicators.resistance_20d > 0
+            ? this.stock.indicators.resistance_20d
+            : Math.max(...recent.map((c) => c.high));
+        const crucial = Number(((sup + res) / 2).toFixed(2));
         this.indicatorPriceLines.push(
-          this.candleSeries.createPriceLine({ price: pdh, color: '#16A34A', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'PDH' }),
-          this.candleSeries.createPriceLine({ price: pdl, color: '#DC2626', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'PDL' })
+          this.candleSeries.createPriceLine({ price: sup, color: '#16A34A', lineWidth: 2, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'SUP' }),
+          this.candleSeries.createPriceLine({ price: res, color: '#DC2626', lineWidth: 2, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'RES' }),
+          this.candleSeries.createPriceLine({ price: crucial, color: '#7C3AED', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: 'CRUCIAL' })
+        );
+      }
+
+      if (this.showPrevDayHL && list.length > 2) {
+        const curCandles = this.getCurrentDayCandles(list);
+        const prevCandles = this.getPreviousDayCandles(list);
+        const dh = Math.max(...curCandles.map((c) => c.high));
+        const dl = Math.min(...curCandles.map((c) => c.low));
+        const pdh = Math.max(...prevCandles.map((c) => c.high));
+        const pdl = Math.min(...prevCandles.map((c) => c.low));
+        const pdo = prevCandles[0].open;
+        const pdc = prevCandles[prevCandles.length - 1].close;
+        this.indicatorPriceLines.push(
+          this.candleSeries.createPriceLine({ price: dh, color: '#16A34A', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'DH' }),
+          this.candleSeries.createPriceLine({ price: dl, color: '#DC2626', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'DL' }),
+          this.candleSeries.createPriceLine({ price: pdh, color: '#059669', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'PDH' }),
+          this.candleSeries.createPriceLine({ price: pdl, color: '#E11D48', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'PDL' }),
+          this.candleSeries.createPriceLine({ price: pdo, color: '#64748B', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'PDO' }),
+          this.candleSeries.createPriceLine({ price: pdc, color: '#F59E0B', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'PDC' })
         );
       }
 
       if (this.showPivots && list.length > 5) {
-        const slice = list.slice(-40, -1);
-        const h = Math.max(...slice.map((c) => c.high));
-        const l = Math.min(...slice.map((c) => c.low));
-        const c = slice[slice.length - 1].close;
+        const prevCandles = this.getPreviousDayCandles(list);
+        const h = Math.max(...prevCandles.map((c) => c.high));
+        const l = Math.min(...prevCandles.map((c) => c.low));
+        const c = prevCandles[prevCandles.length - 1].close;
         const p = (h + l + c) / 3;
         const r1 = 2 * p - l;
         const s1 = 2 * p - h;
+        const r2 = p + (h - l);
+        const s2 = p - (h - l);
         this.indicatorPriceLines.push(
           this.candleSeries.createPriceLine({ price: p, color: '#D97706', lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: 'P' }),
           this.candleSeries.createPriceLine({ price: r1, color: '#059669', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'R1' }),
-          this.candleSeries.createPriceLine({ price: s1, color: '#DC2626', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'S1' })
+          this.candleSeries.createPriceLine({ price: r2, color: '#047857', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'R2' }),
+          this.candleSeries.createPriceLine({ price: s1, color: '#DC2626', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'S1' }),
+          this.candleSeries.createPriceLine({ price: s2, color: '#B91C1C', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'S2' })
         );
       }
     }
@@ -1586,7 +1669,7 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     }
 
     // Projected Price Flow Path (Current -> Buy Zone -> Target 1 -> Target 2)
-    const lastX = this.chart.timeScale().timeToCoordinate(last.time as Time);
+    const lastX = this.barIndexToX(candles.length - 1, candles);
     const lastY = this.candleSeries.priceToCoordinate(last.close);
     if (lastX !== null && lastY !== null && yBuyLow !== null && yBuyHigh !== null && yT1 !== null) {
       const buyMidY = (yBuyLow + yBuyHigh) / 2;
@@ -1708,12 +1791,12 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     const upperAtStart = h1.price + upperSlope * (startIdx - h1.idx);
     const lowerAtStart = l1.price + lowerSlope * (startIdx - l1.idx);
 
-    const xStart = this.chart.timeScale().timeToCoordinate(slice[startIdx].time as Time);
-    const xLast = this.chart.timeScale().timeToCoordinate(slice[lastIdx].time as Time);
-    const xH1 = this.chart.timeScale().timeToCoordinate(slice[h1.idx].time as Time);
-    const xH2 = this.chart.timeScale().timeToCoordinate(slice[h2.idx].time as Time);
-    const xL1 = this.chart.timeScale().timeToCoordinate(slice[l1.idx].time as Time);
-    const xL2 = this.chart.timeScale().timeToCoordinate(slice[l2.idx].time as Time);
+    const xStart = this.barIndexToX(startOffset + startIdx, candles);
+    const xLast = this.barIndexToX(startOffset + lastIdx, candles);
+    const xH1 = this.barIndexToX(startOffset + h1.idx, candles);
+    const xH2 = this.barIndexToX(startOffset + h2.idx, candles);
+    const xL1 = this.barIndexToX(startOffset + l1.idx, candles);
+    const xL2 = this.barIndexToX(startOffset + l2.idx, candles);
 
     const yUpperStart = this.candleSeries.priceToCoordinate(upperAtStart);
     const yUpperLast = this.candleSeries.priceToCoordinate(upperAtLast);
@@ -1743,6 +1826,9 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     const yLowerExt = yLowerLast + ((yLowerLast - yLowerStart) / Math.max(1, xLast - xStart)) * (xExt - xLast);
 
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, chartRight, canvas.height);
+    ctx.clip();
 
     // Shaded Triangle / Channel fill
     ctx.fillStyle = 'rgba(99, 102, 241, 0.06)';
@@ -1849,6 +1935,87 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
 
     ctx.fillStyle = badgeText;
     ctx.fillText(label, bx + 7, by + 12);
+
+    ctx.restore();
+  }
+
+  private barIndexToX(barIndex: number, candles: CandlePoint[]): number | null {
+    if (!this.chart || barIndex < 0 || barIndex >= candles.length) return null;
+    const ts = this.chart.timeScale();
+    const logicalCoord = ts.logicalToCoordinate(barIndex as any);
+    if (logicalCoord !== null && Number.isFinite(logicalCoord)) {
+      return logicalCoord;
+    }
+    return ts.timeToCoordinate(candles[barIndex].time as Time);
+  }
+
+  private getIstDayKey(tsSec: number): string {
+    return new Date(tsSec * 1000).toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short'
+    });
+  }
+
+  private getCurrentDayCandles(list: CandlePoint[]): CandlePoint[] {
+    if (list.length === 0) return [];
+    if (this.interval === '1d') return [list[list.length - 1]];
+    const latestDay = this.getIstDayKey(list[list.length - 1].time);
+    const out = list.filter((c) => this.getIstDayKey(c.time) === latestDay);
+    return out.length > 0 ? out : [list[list.length - 1]];
+  }
+
+  private getPreviousDayCandles(list: CandlePoint[]): CandlePoint[] {
+    if (list.length < 2) return list;
+    if (this.interval === '1d') return [list[list.length - 2]];
+    const latestDay = this.getIstDayKey(list[list.length - 1].time);
+    let prevDay = '';
+    for (let i = list.length - 2; i >= 0; i--) {
+      const d = this.getIstDayKey(list[i].time);
+      if (d !== latestDay) {
+        prevDay = d;
+        break;
+      }
+    }
+    if (!prevDay) return list.slice(-40, -1);
+    const out = list.filter((c) => this.getIstDayKey(c.time) === prevDay);
+    return out.length > 0 ? out : list.slice(-40, -1);
+  }
+
+  private drawDaySeparatorsOverlay(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement): void {
+    if (!this.chart || this.interval === '1d') return;
+    const candles = this.getActiveCandles();
+    if (candles.length < 2) return;
+
+    const chartRight = Math.max(120, canvas.width - 72);
+    let prevDay = this.getIstDayKey(candles[0].time);
+
+    ctx.save();
+    ctx.font = '600 9.5px -apple-system, BlinkMacSystemFont, sans-serif';
+
+    for (let i = 1; i < candles.length; i++) {
+      const day = this.getIstDayKey(candles[i].time);
+      if (day === prevDay) continue;
+      prevDay = day;
+
+      const x = this.chart.timeScale().timeToCoordinate(candles[i].time as Time);
+      if (x === null || x < 4 || x > chartRight) continue;
+
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.38)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height - 22);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const tw = ctx.measureText(day).width;
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
+      ctx.fillRect(x + 3, 4, tw + 8, 15);
+      ctx.fillStyle = '#475569';
+      ctx.fillText(day, x + 7, 14);
+    }
 
     ctx.restore();
   }
