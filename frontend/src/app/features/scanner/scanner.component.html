@@ -167,6 +167,13 @@
             (click)="selectedFilter = 'HIGH_RISK'">
             High Risk ({{ countRisk(results) }})
           </button>
+          <button
+            class="tab-btn"
+            [class.active]="selectedFilter === 'SELL'"
+            (click)="selectedFilter = 'SELL'"
+            title="Bearish / Weak setups below 20 EMA or High Risk — Sell / Avoid candidates">
+            Sell Signals ({{ countSell(results) }})
+          </button>
         </div>
 
         <div class="toolbar-right">

@@ -15,7 +15,7 @@ export class DeskDashboardComponent implements OnInit, OnDestroy {
   results$ = this.scanState.results$;
   progress$ = this.scanState.progress$;
   isScanning$ = this.scanState.isScanning$;
-  activeFilter: 'all' | 'going_breakout' | 'prime' = 'all';
+  activeFilter: 'all' | 'going_breakout' | 'prime' | 'sell' = 'all';
   selectedOptionSymbol = '^NSEI';
 
   private routeSub?: Subscription;
@@ -91,7 +91,7 @@ export class DeskDashboardComponent implements OnInit, OnDestroy {
     return list.filter((s) => s.indicators.volume_ratio >= 1.2).length;
   }
 
-  setFilter(filter: 'all' | 'going_breakout' | 'prime'): void {
+  setFilter(filter: 'all' | 'going_breakout' | 'prime' | 'sell'): void {
     this.activeFilter = filter;
   }
 
@@ -106,8 +106,20 @@ export class DeskDashboardComponent implements OnInit, OnDestroy {
     );
   }
 
+  isSellSignal(s: StockAnalysis): boolean {
+    return (
+      s.category === SetupCategory.HIGH_RISK ||
+      s.score <= 4.0 ||
+      (s.indicators.price < s.indicators.ema_20 && (s.indicators.rsi < 45 || s.indicators.macd_hist < 0))
+    );
+  }
+
   countGoingBreakout(list: StockAnalysis[]): number {
     return list.filter((s) => this.isGoingBreakout(s)).length;
+  }
+
+  countSellSignals(list: StockAnalysis[]): number {
+    return list.filter((s) => this.isSellSignal(s)).length;
   }
 
   getFilteredResults(list: StockAnalysis[]): StockAnalysis[] {
@@ -118,6 +130,11 @@ export class DeskDashboardComponent implements OnInit, OnDestroy {
     }
     if (this.activeFilter === 'prime') {
       return list.filter((s) => s.category === SetupCategory.PRIME_BUY);
+    }
+    if (this.activeFilter === 'sell') {
+      return list
+        .filter((s) => this.isSellSignal(s))
+        .sort((a, b) => a.score - b.score || a.indicators.rsi - b.indicators.rsi);
     }
     return list;
   }

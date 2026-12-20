@@ -208,6 +208,15 @@
               >
                 Prime Buys ({{ countPrime(list) }})
               </button>
+              <button
+                type="button"
+                class="dash-filter-btn sell-pill"
+                [class.active]="activeFilter === 'sell'"
+                (click)="setFilter('sell')"
+                title="Bearish / Weak setups below 20 EMA or High Risk — Sell / Avoid candidates"
+              >
+                Sell Signals ({{ countSellSignals(list) }})
+              </button>
             </div>
           </div>
           <a [routerLink]="['/', mode, 'scanner']" class="link-btn">View All ({{ filteredList.length }}) →</a>

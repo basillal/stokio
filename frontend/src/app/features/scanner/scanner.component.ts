@@ -21,7 +21,7 @@ export class ScannerComponent implements OnInit, OnDestroy {
   isScanning$ = this.scanState.isScanning$;
   universeStocks$ = this.scanState.universeStocks$;
 
-  selectedFilter: 'ALL' | 'PRIME_BUY' | 'WATCHLIST' | 'HIGH_RISK' = 'ALL';
+  selectedFilter: 'ALL' | 'PRIME_BUY' | 'WATCHLIST' | 'HIGH_RISK' | 'SELL' = 'ALL';
   searchQuery = '';
   universeSearchQuery = '';
   showUniverseList = false;
@@ -82,7 +82,11 @@ export class ScannerComponent implements OnInit, OnDestroy {
       list = this.scanState.getOptionSetups(results);
     }
 
-    if (this.selectedFilter !== 'ALL') {
+    if (this.selectedFilter === 'SELL') {
+      list = list
+        .filter((s) => this.isSellSignal(s))
+        .sort((a, b) => a.score - b.score || a.indicators.rsi - b.indicators.rsi);
+    } else if (this.selectedFilter !== 'ALL') {
       list = list.filter((s) => s.category === this.selectedFilter);
     }
 
@@ -120,6 +124,18 @@ export class ScannerComponent implements OnInit, OnDestroy {
 
   countRisk(results: StockAnalysis[]): number {
     return this.scanState.countByCategory(results, SetupCategory.HIGH_RISK);
+  }
+
+  isSellSignal(s: StockAnalysis): boolean {
+    return (
+      s.category === SetupCategory.HIGH_RISK ||
+      s.score <= 4.0 ||
+      (s.indicators.price < s.indicators.ema_20 && (s.indicators.rsi < 45 || s.indicators.macd_hist < 0))
+    );
+  }
+
+  countSell(results: StockAnalysis[]): number {
+    return results.filter((s) => this.isSellSignal(s)).length;
   }
 
   toggleUniverseList(): void {

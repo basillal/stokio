@@ -190,6 +190,12 @@
     border-color: #16a34a;
     color: #ffffff;
   }
+
+  &.sell-pill.active {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+  }
 }
 
 .empty-filter-msg {

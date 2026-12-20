@@ -1649,37 +1649,51 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     if (candles.length < 2) return;
 
     const last = candles[candles.length - 1];
-    let buyLow = 0;
-    let buyHigh = 0;
+    let entryLow = 0;
+    let entryHigh = 0;
     let target1 = 0;
     let target2 = 0;
     let stopLoss = 0;
+
+    const isBearish = Boolean(
+      this.stock &&
+        (this.stock.category === 'HIGH_RISK' ||
+          this.stock.score <= 4.0 ||
+          (this.stock.indicators.price < this.stock.indicators.ema_20 &&
+            (this.stock.indicators.rsi < 45 || this.stock.indicators.macd_hist < 0)))
+    );
 
     if (this.stock && this.stock.trade_levels && this.stock.trade_levels.entry_price > 0) {
       const entry = this.stock.trade_levels.entry_price;
       const atr = this.stock.indicators?.atr || entry * 0.01;
       const band = Math.max(atr * 0.45, entry * 0.004);
-      buyLow = entry - band;
-      buyHigh = entry + band;
-      stopLoss = this.stock.trade_levels.stop_loss > 0 ? this.stock.trade_levels.stop_loss : entry - atr * 1.5;
-      target1 = this.stock.trade_levels.target_1 > 0 ? this.stock.trade_levels.target_1 : entry + atr * 2.0;
-      target2 = this.stock.trade_levels.target_2 > target1 ? this.stock.trade_levels.target_2 : target1 + atr * 1.5;
+      entryLow = entry - band;
+      entryHigh = entry + band;
+      if (isBearish) {
+        stopLoss = Number((entry + atr * 1.5).toFixed(2));
+        target1 = Number((entry - atr * 2.0).toFixed(2));
+        target2 = Number((entry - atr * 3.5).toFixed(2));
+      } else {
+        stopLoss = this.stock.trade_levels.stop_loss > 0 ? this.stock.trade_levels.stop_loss : entry - atr * 1.5;
+        target1 = this.stock.trade_levels.target_1 > 0 ? this.stock.trade_levels.target_1 : entry + atr * 2.0;
+        target2 = this.stock.trade_levels.target_2 > target1 ? this.stock.trade_levels.target_2 : target1 + atr * 1.5;
+      }
     } else {
       const recent = candles.slice(-30);
       const minLow = Math.min(...recent.map((c) => c.low));
       const maxHigh = Math.max(...recent.map((c) => c.high));
       const range = Math.max(maxHigh - minLow, last.close * 0.01);
       const atr = range * 0.15;
-      buyLow = minLow + range * 0.05;
-      buyHigh = minLow + range * 0.25;
+      entryLow = minLow + range * 0.05;
+      entryHigh = minLow + range * 0.25;
       stopLoss = minLow - atr * 0.6;
       target1 = maxHigh - range * 0.12;
       target2 = maxHigh + atr * 0.8;
     }
 
     const chartRight = Math.max(120, canvas.width - 72);
-    const yBuyLow = this.candleSeries.priceToCoordinate(buyLow);
-    const yBuyHigh = this.candleSeries.priceToCoordinate(buyHigh);
+    const yEntryLow = this.candleSeries.priceToCoordinate(entryLow);
+    const yEntryHigh = this.candleSeries.priceToCoordinate(entryHigh);
     const yT1 = this.candleSeries.priceToCoordinate(target1);
     const yT2 = this.candleSeries.priceToCoordinate(target2);
     const ySL = this.candleSeries.priceToCoordinate(stopLoss);
@@ -1711,25 +1725,47 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
       ctx.restore();
     };
 
-    // Buy Zone (Green)
-    drawZoneBand(
-      yBuyHigh,
-      yBuyLow,
-      'rgba(22, 163, 74, 0.12)',
-      'rgba(22, 163, 74, 0.55)',
-      `BUY ZONE  ${buyLow.toFixed(2)} - ${buyHigh.toFixed(2)}`,
-      '#15803D'
-    );
+    if (isBearish) {
+      // Sell / Short Entry Zone (Red/Rose)
+      drawZoneBand(
+        yEntryHigh,
+        yEntryLow,
+        'rgba(220, 38, 38, 0.12)',
+        'rgba(220, 38, 38, 0.55)',
+        `SELL / SHORT ZONE  ${entryLow.toFixed(2)} - ${entryHigh.toFixed(2)}`,
+        '#B91C1C'
+      );
 
-    // Sell / Target Zone (Blue/Teal)
-    drawZoneBand(
-      yT2,
-      yT1,
-      'rgba(14, 165, 233, 0.12)',
-      'rgba(14, 165, 233, 0.55)',
-      `SELL / TARGET ZONE  ${target1.toFixed(2)} - ${target2.toFixed(2)}`,
-      '#0369A1'
-    );
+      // Downside Target / Cover Zone (Teal/Green below)
+      drawZoneBand(
+        yT1,
+        yT2,
+        'rgba(22, 163, 74, 0.12)',
+        'rgba(22, 163, 74, 0.55)',
+        `COVER / TARGET ZONE  ${target2.toFixed(2)} - ${target1.toFixed(2)}`,
+        '#15803D'
+      );
+    } else {
+      // Buy Zone (Green)
+      drawZoneBand(
+        yEntryHigh,
+        yEntryLow,
+        'rgba(22, 163, 74, 0.12)',
+        'rgba(22, 163, 74, 0.55)',
+        `BUY ZONE  ${entryLow.toFixed(2)} - ${entryHigh.toFixed(2)}`,
+        '#15803D'
+      );
+
+      // Sell / Target Zone (Blue/Teal above)
+      drawZoneBand(
+        yT2,
+        yT1,
+        'rgba(14, 165, 233, 0.12)',
+        'rgba(14, 165, 233, 0.55)',
+        `SELL / TARGET ZONE  ${target1.toFixed(2)} - ${target2.toFixed(2)}`,
+        '#0369A1'
+      );
+    }
 
     // Stop Loss Line + Label (Red)
     if (ySL !== null && ySL >= 0 && ySL <= canvas.height) {
@@ -1750,24 +1786,25 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
       ctx.restore();
     }
 
-    // Projected Price Flow Path (Current -> Buy Zone -> Target 1 -> Target 2)
+    // Projected Price Flow Path (Current -> Entry Zone -> Target 1 -> Target 2)
     const lastX = this.barIndexToX(candles.length - 1, candles);
     const lastY = this.candleSeries.priceToCoordinate(last.close);
-    if (lastX !== null && lastY !== null && yBuyLow !== null && yBuyHigh !== null && yT1 !== null) {
-      const buyMidY = (yBuyLow + yBuyHigh) / 2;
+    if (lastX !== null && lastY !== null && yEntryLow !== null && yEntryHigh !== null && yT1 !== null) {
+      const entryMidY = (yEntryLow + yEntryHigh) / 2;
       const x0 = Math.min(lastX, chartRight - 110);
       const x1 = Math.min(x0 + 36, chartRight - 72);
       const x2 = Math.min(x1 + 42, chartRight - 36);
       const x3 = Math.min(x2 + 34, chartRight - 8);
       const finalY = yT2 !== null ? yT2 : yT1;
+      const flowColor = isBearish ? '#DC2626' : '#0F766E';
 
       ctx.save();
-      ctx.strokeStyle = '#0F766E';
+      ctx.strokeStyle = flowColor;
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
       ctx.moveTo(x0, lastY);
-      ctx.lineTo(x1, buyMidY);
+      ctx.lineTo(x1, entryMidY);
       ctx.lineTo(x2, yT1);
       ctx.lineTo(x3, finalY);
       ctx.stroke();
@@ -1776,7 +1813,7 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
       // Arrowhead at target end
       const angle = Math.atan2(finalY - yT1, x3 - x2);
       const headLen = 8;
-      ctx.fillStyle = '#0F766E';
+      ctx.fillStyle = flowColor;
       ctx.beginPath();
       ctx.moveTo(x3, finalY);
       ctx.lineTo(x3 - headLen * Math.cos(angle - Math.PI / 6), finalY - headLen * Math.sin(angle - Math.PI / 6));
@@ -1786,9 +1823,9 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
 
       // Waypoint dots
       for (const [px, py, color] of [
-        [x1, buyMidY, '#16A34A'],
-        [x2, yT1, '#0284C7'],
-        [x3, finalY, '#0369A1']
+        [x1, entryMidY, isBearish ? '#DC2626' : '#16A34A'],
+        [x2, yT1, isBearish ? '#059669' : '#0284C7'],
+        [x3, finalY, isBearish ? '#15803D' : '#0369A1']
       ] as [number, number, string][]) {
         ctx.fillStyle = color;
         ctx.beginPath();
