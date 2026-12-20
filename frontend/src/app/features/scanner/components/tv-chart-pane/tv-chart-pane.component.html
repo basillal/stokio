@@ -168,6 +168,28 @@
         <span>Levels</span>
       </button>
 
+      <!-- Zoom Out / Zoom In / Reset -->
+      <div class="tv-undo-group">
+        <button type="button" class="tv-icon-btn" (click)="zoomChart(1.35)" title="Zoom Out (Shrink)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+        <button type="button" class="tv-icon-btn" (click)="zoomChart(0.72)" title="Zoom In (Expand)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+        <button type="button" class="tv-ind-btn" (click)="resetChartView()" title="Reset Chart Zoom & Auto-Fit">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+          <span>Reset</span>
+        </button>
+      </div>
+
       <!-- Undo / Redo / Delete Selected -->
       <div class="tv-undo-group">
         <button type="button" class="tv-icon-btn" [disabled]="drawings.length === 0 || lockDrawings" (click)="undoDrawing()" title="Undo">
@@ -359,9 +381,7 @@
       class="pane-body"
       [style.height.px]="fillContainer ? null : height"
       (mouseenter)="onPanePointerEnter()"
-      (mouseleave)="onPanePointerLeave()"
-      (mousemove)="onPaneInteraction()"
-      (wheel)="onPaneInteraction()">
+      (mouseleave)="onPanePointerLeave()">
       <div #chartContainer class="tv-canvas"></div>
 
       <canvas

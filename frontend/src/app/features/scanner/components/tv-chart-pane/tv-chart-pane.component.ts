@@ -4,6 +4,7 @@ import {
   ElementRef,
   EventEmitter,
   Input,
+  NgZone,
   OnChanges,
   OnDestroy,
   Output,
@@ -180,8 +181,10 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
   private isPointerInside = false;
   private syncResetTimer?: ReturnType<typeof setTimeout>;
   private rafId: number | null = null;
+  private lastOhlcEmitAt = 0;
+  private cachedDayBreaks: { index: number; label: string; width: number }[] = [];
 
-  constructor(private scannerService: ScannerService) {}
+  constructor(private scannerService: ScannerService, private ngZone: NgZone) {}
 
   ngAfterViewInit(): void {
     this.viewReady = true;
@@ -256,6 +259,25 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
   toggleKeyLevels(): void {
     this.showKeyLevels = !this.showKeyLevels;
     this.renderIndicators();
+  }
+
+  resetChartView(): void {
+    if (!this.chart) return;
+    this.chart.priceScale('right').applyOptions({ autoScale: true });
+    this.chart.timeScale().fitContent();
+    this.scheduleRedraw();
+  }
+
+  zoomChart(factor: number): void {
+    if (!this.chart) return;
+    const ts = this.chart.timeScale();
+    const range = ts.getVisibleLogicalRange();
+    if (!range) return;
+    const span = range.to - range.from;
+    const nextSpan = Math.max(8, Math.min(2000, span * factor));
+    const right = range.to;
+    ts.setVisibleLogicalRange({ from: right - nextSpan, to: right });
+    this.scheduleRedraw();
   }
 
   toggleDaySeparators(): void {
@@ -862,143 +884,168 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     const el = this.chartContainer.nativeElement;
     const initH = this.fillContainer ? (el.clientHeight || this.height) : this.height;
 
-    this.chart = createChart(el, {
-      width: el.clientWidth || 500,
-      height: initH,
-      layout: {
-        background: { type: ColorType.Solid, color: '#FFFFFF' },
-        textColor: '#4B5563',
-        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
-        fontSize: 10.5
-      },
-      grid: {
-        vertLines: { color: '#F1F5F9' },
-        horzLines: { color: '#F1F5F9' }
-      },
-      rightPriceScale: {
-        borderColor: '#E5E7EB'
-      },
-      timeScale: {
-        borderColor: '#E5E7EB',
-        timeVisible: true,
-        secondsVisible: false
-      },
-      crosshair: {
-        vertLine: { color: '#94A3B8', width: 1, style: LineStyle.Dashed },
-        horzLine: { color: '#94A3B8', width: 1, style: LineStyle.Dashed }
-      },
-      handleScroll: {
-        mouseWheel: true,
-        pressedMouseMove: true,
-        horzTouchDrag: true,
-        vertTouchDrag: true
-      },
-      handleScale: {
-        axisPressedMouseMove: { time: true, price: true },
-        mouseWheel: true,
-        pinch: true
-      }
-    });
-
-    this.candleSeries = this.chart.addSeries(CandlestickSeries, {
-      upColor: '#16A34A',
-      downColor: '#DC2626',
-      borderUpColor: '#16A34A',
-      borderDownColor: '#DC2626',
-      wickUpColor: '#16A34A',
-      wickDownColor: '#DC2626'
-    });
-
-    this.lineSeries = this.chart.addSeries(LineSeries, {
-      color: '#155DFC',
-      lineWidth: 2,
-      visible: false
-    });
-
-    this.areaSeries = this.chart.addSeries(AreaSeries, {
-      lineColor: '#155DFC',
-      topColor: 'rgba(21, 93, 252, 0.25)',
-      bottomColor: 'rgba(21, 93, 252, 0.0)',
-      lineWidth: 2,
-      visible: false
-    });
-
-    this.ema20Series = this.chart.addSeries(LineSeries, { color: '#155DFC', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-    this.ema50Series = this.chart.addSeries(LineSeries, { color: '#D97706', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-    this.ema200Series = this.chart.addSeries(LineSeries, { color: '#7E22CE', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-    this.sma20Series = this.chart.addSeries(LineSeries, { color: '#0EA5E9', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-    this.bbUpperSeries = this.chart.addSeries(LineSeries, { color: '#0D9488', lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false });
-    this.bbLowerSeries = this.chart.addSeries(LineSeries, { color: '#0D9488', lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false });
-    this.vwapSeries = this.chart.addSeries(LineSeries, { color: '#EC4899', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-    this.supertrendSeries = this.chart.addSeries(LineSeries, { color: '#16A34A', lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
-
-    this.volumeSeries = this.chart.addSeries(HistogramSeries, {
-      priceFormat: { type: 'volume' },
-      priceScaleId: 'vol',
-      priceLineVisible: false,
-      lastValueVisible: false,
-      visible: false
-    });
-    this.chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
-
-    this.rsiSeries = this.chart.addSeries(LineSeries, { color: '#7E22CE', lineWidth: 1, priceScaleId: 'rsi', priceLineVisible: false });
-    this.chart.priceScale('rsi').applyOptions({ scaleMargins: { top: 0.78, bottom: 0.02 } });
-
-    this.macdSeries = this.chart.addSeries(LineSeries, { color: '#155DFC', lineWidth: 1, priceScaleId: 'macd', priceLineVisible: false });
-    this.macdSignalSeries = this.chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1, priceScaleId: 'macd', priceLineVisible: false });
-    this.chart.priceScale('macd').applyOptions({ scaleMargins: { top: 0.8, bottom: 0.02 } });
-
-    this.chart.subscribeCrosshairMove((param) => {
-      this.scheduleRedraw();
-      if (!param || !this.candleSeries) return;
-      const bar = param.seriesData.get(this.candleSeries) as
-        | { open: number; high: number; low: number; close: number }
-        | undefined;
-      if (bar) {
-        if (
-          !this.ohlc ||
-          this.ohlc.o !== bar.open ||
-          this.ohlc.h !== bar.high ||
-          this.ohlc.l !== bar.low ||
-          this.ohlc.c !== bar.close
-        ) {
-          this.ohlc = { o: bar.open, h: bar.high, l: bar.low, c: bar.close };
+    this.ngZone.runOutsideAngular(() => {
+      this.chart = createChart(el, {
+        width: el.clientWidth || 500,
+        height: initH,
+        layout: {
+          background: { type: ColorType.Solid, color: '#FFFFFF' },
+          textColor: '#4B5563',
+          fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
+          fontSize: 10.5
+        },
+        grid: {
+          vertLines: { color: '#F1F5F9' },
+          horzLines: { color: '#F1F5F9' }
+        },
+        rightPriceScale: {
+          borderColor: '#E5E7EB',
+          autoScale: true,
+          scaleMargins: { top: 0.12, bottom: 0.16 }
+        },
+        timeScale: {
+          borderColor: '#E5E7EB',
+          timeVisible: true,
+          secondsVisible: false,
+          rightOffset: 12,
+          barSpacing: 8,
+          minBarSpacing: 0.5,
+          fixLeftEdge: false,
+          fixRightEdge: false,
+          lockVisibleTimeRangeOnResize: true
+        },
+        crosshair: {
+          vertLine: { color: '#94A3B8', width: 1, style: LineStyle.Dashed },
+          horzLine: { color: '#94A3B8', width: 1, style: LineStyle.Dashed }
+        },
+        kineticScroll: {
+          mouse: true,
+          touch: true
+        },
+        handleScroll: {
+          mouseWheel: true,
+          pressedMouseMove: true,
+          horzTouchDrag: true,
+          vertTouchDrag: true
+        },
+        handleScale: {
+          axisPressedMouseMove: { time: true, price: true },
+          axisDoubleClickReset: { time: true, price: true },
+          mouseWheel: true,
+          pinch: true
         }
-      } else {
-        const list = this.getActiveCandles();
-        if (list.length > 0) {
-          const last = list[list.length - 1];
-          if (!this.ohlc || this.ohlc.c !== last.close || this.ohlc.o !== last.open) {
-            this.ohlc = { o: last.open, h: last.high, l: last.low, c: last.close };
+      });
+
+      this.candleSeries = this.chart.addSeries(CandlestickSeries, {
+        upColor: '#16A34A',
+        downColor: '#DC2626',
+        borderUpColor: '#16A34A',
+        borderDownColor: '#DC2626',
+        wickUpColor: '#16A34A',
+        wickDownColor: '#DC2626'
+      });
+
+      this.lineSeries = this.chart.addSeries(LineSeries, {
+        color: '#155DFC',
+        lineWidth: 2,
+        visible: false
+      });
+
+      this.areaSeries = this.chart.addSeries(AreaSeries, {
+        lineColor: '#155DFC',
+        topColor: 'rgba(21, 93, 252, 0.25)',
+        bottomColor: 'rgba(21, 93, 252, 0.0)',
+        lineWidth: 2,
+        visible: false
+      });
+
+      this.ema20Series = this.chart.addSeries(LineSeries, { color: '#155DFC', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      this.ema50Series = this.chart.addSeries(LineSeries, { color: '#D97706', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      this.ema200Series = this.chart.addSeries(LineSeries, { color: '#7E22CE', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      this.sma20Series = this.chart.addSeries(LineSeries, { color: '#0EA5E9', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      this.bbUpperSeries = this.chart.addSeries(LineSeries, { color: '#0D9488', lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false });
+      this.bbLowerSeries = this.chart.addSeries(LineSeries, { color: '#0D9488', lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false });
+      this.vwapSeries = this.chart.addSeries(LineSeries, { color: '#EC4899', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      this.supertrendSeries = this.chart.addSeries(LineSeries, { color: '#16A34A', lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+
+      this.volumeSeries = this.chart.addSeries(HistogramSeries, {
+        priceFormat: { type: 'volume' },
+        priceScaleId: 'vol',
+        priceLineVisible: false,
+        lastValueVisible: false,
+        visible: false
+      });
+      this.chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
+
+      this.rsiSeries = this.chart.addSeries(LineSeries, { color: '#7E22CE', lineWidth: 1, priceScaleId: 'rsi', priceLineVisible: false });
+      this.chart.priceScale('rsi').applyOptions({ scaleMargins: { top: 0.78, bottom: 0.02 } });
+
+      this.macdSeries = this.chart.addSeries(LineSeries, { color: '#155DFC', lineWidth: 1, priceScaleId: 'macd', priceLineVisible: false });
+      this.macdSignalSeries = this.chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1, priceScaleId: 'macd', priceLineVisible: false });
+      this.chart.priceScale('macd').applyOptions({ scaleMargins: { top: 0.8, bottom: 0.02 } });
+
+      this.chart.subscribeCrosshairMove((param) => {
+        if (!param || !this.candleSeries) return;
+        const now = performance.now();
+        if (now - this.lastOhlcEmitAt < 80) return;
+
+        const bar = param.seriesData.get(this.candleSeries) as
+          | { open: number; high: number; low: number; close: number }
+          | undefined;
+        if (bar) {
+          if (
+            !this.ohlc ||
+            this.ohlc.o !== bar.open ||
+            this.ohlc.h !== bar.high ||
+            this.ohlc.l !== bar.low ||
+            this.ohlc.c !== bar.close
+          ) {
+            this.lastOhlcEmitAt = now;
+            this.ngZone.run(() => {
+              this.ohlc = { o: bar.open, h: bar.high, l: bar.low, c: bar.close };
+            });
+          }
+        } else {
+          const list = this.getActiveCandles();
+          if (list.length > 0) {
+            const last = list[list.length - 1];
+            if (!this.ohlc || this.ohlc.c !== last.close || this.ohlc.o !== last.open) {
+              this.lastOhlcEmitAt = now;
+              this.ngZone.run(() => {
+                this.ohlc = { o: last.open, h: last.high, l: last.low, c: last.close };
+              });
+            }
           }
         }
-      }
-    });
+      });
 
-    this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
-      this.scheduleRedraw();
-    });
+      this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+        this.scheduleRedraw();
+      });
 
-    this.chart.timeScale().subscribeVisibleTimeRangeChange((range) => {
-      this.scheduleRedraw();
-      if (this.isApplyingExternalSync || !this.isPointerInside || !range) return;
-      const from = Number(range.from);
-      const to = Number(range.to);
-      if (Number.isFinite(from) && Number.isFinite(to)) {
-        this.timeRangeChanged.emit({ from, to });
-      }
-    });
+      this.chart.timeScale().subscribeVisibleTimeRangeChange((range) => {
+        this.scheduleRedraw();
+        if (this.isApplyingExternalSync || !this.isPointerInside || !range) return;
+        const from = Number(range.from);
+        const to = Number(range.to);
+        if (Number.isFinite(from) && Number.isFinite(to)) {
+          this.ngZone.run(() => this.timeRangeChanged.emit({ from, to }));
+        }
+      });
 
-    this.resizeObserver = new ResizeObserver((entries) => {
-      if (!this.chart || !entries.length) return;
-      const { width, height } = entries[0].contentRect;
-      if (width > 0) {
-        const targetH = this.fillContainer && height > 0 ? height : this.height;
-        this.chart.applyOptions({ width, height: targetH });
-        this.syncCanvasSize();
-      }
+      this.resizeObserver = new ResizeObserver((entries) => {
+        if (!this.chart || !entries.length) return;
+        const { width, height } = entries[0].contentRect;
+        if (width > 0) {
+          const targetH = this.fillContainer && height > 0 ? height : this.height;
+          this.chart.applyOptions({ width, height: targetH });
+          this.syncCanvasSize();
+        }
+      });
+      this.resizeObserver.observe(el);
+
+      el.addEventListener('wheel', () => this.scheduleRedraw(), { passive: true });
     });
-    this.resizeObserver.observe(el);
   }
 
   private syncCanvasSize(): void {
@@ -1204,6 +1251,7 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
         const last = this.rawCandles[this.rawCandles.length - 1];
         this.ohlc = { o: last.open, h: last.high, l: last.low, c: last.close };
 
+        this.buildDayBreaksCache();
         this.renderMainSeries();
         this.renderIndicators();
         this.applyStrategyLines();
@@ -1949,6 +1997,10 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     return ts.timeToCoordinate(candles[barIndex].time as Time);
   }
 
+  private getIstDayNum(tsSec: number): number {
+    return Math.floor((tsSec + 19800) / 86400);
+  }
+
   private getIstDayKey(tsSec: number): string {
     return new Date(tsSec * 1000).toLocaleDateString('en-IN', {
       timeZone: 'Asia/Kolkata',
@@ -1957,48 +2009,63 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     });
   }
 
+  private buildDayBreaksCache(): void {
+    this.cachedDayBreaks = [];
+    if (this.interval === '1d' || this.rawCandles.length < 2) return;
+    const canvas = this.drawCanvas?.nativeElement;
+    const ctx = canvas?.getContext('2d');
+    if (ctx) {
+      ctx.font = '600 9.5px -apple-system, BlinkMacSystemFont, sans-serif';
+    }
+    let prevDay = this.getIstDayNum(this.rawCandles[0].time);
+    for (let i = 1; i < this.rawCandles.length; i++) {
+      const dayNum = this.getIstDayNum(this.rawCandles[i].time);
+      if (dayNum === prevDay) continue;
+      prevDay = dayNum;
+      const label = this.getIstDayKey(this.rawCandles[i].time);
+      const width = ctx ? ctx.measureText(label).width : 38;
+      this.cachedDayBreaks.push({ index: i, label, width });
+    }
+  }
+
   private getCurrentDayCandles(list: CandlePoint[]): CandlePoint[] {
     if (list.length === 0) return [];
     if (this.interval === '1d') return [list[list.length - 1]];
-    const latestDay = this.getIstDayKey(list[list.length - 1].time);
-    const out = list.filter((c) => this.getIstDayKey(c.time) === latestDay);
+    const latestDay = this.getIstDayNum(list[list.length - 1].time);
+    const out = list.filter((c) => this.getIstDayNum(c.time) === latestDay);
     return out.length > 0 ? out : [list[list.length - 1]];
   }
 
   private getPreviousDayCandles(list: CandlePoint[]): CandlePoint[] {
     if (list.length < 2) return list;
     if (this.interval === '1d') return [list[list.length - 2]];
-    const latestDay = this.getIstDayKey(list[list.length - 1].time);
-    let prevDay = '';
+    const latestDay = this.getIstDayNum(list[list.length - 1].time);
+    let prevDay = -1;
     for (let i = list.length - 2; i >= 0; i--) {
-      const d = this.getIstDayKey(list[i].time);
+      const d = this.getIstDayNum(list[i].time);
       if (d !== latestDay) {
         prevDay = d;
         break;
       }
     }
-    if (!prevDay) return list.slice(-40, -1);
-    const out = list.filter((c) => this.getIstDayKey(c.time) === prevDay);
+    if (prevDay < 0) return list.slice(-40, -1);
+    const out = list.filter((c) => this.getIstDayNum(c.time) === prevDay);
     return out.length > 0 ? out : list.slice(-40, -1);
   }
 
   private drawDaySeparatorsOverlay(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement): void {
-    if (!this.chart || this.interval === '1d') return;
+    if (!this.chart || this.interval === '1d' || this.cachedDayBreaks.length === 0) return;
     const candles = this.getActiveCandles();
     if (candles.length < 2) return;
 
     const chartRight = Math.max(120, canvas.width - 72);
-    let prevDay = this.getIstDayKey(candles[0].time);
 
     ctx.save();
     ctx.font = '600 9.5px -apple-system, BlinkMacSystemFont, sans-serif';
 
-    for (let i = 1; i < candles.length; i++) {
-      const day = this.getIstDayKey(candles[i].time);
-      if (day === prevDay) continue;
-      prevDay = day;
-
-      const x = this.chart.timeScale().timeToCoordinate(candles[i].time as Time);
+    for (const brk of this.cachedDayBreaks) {
+      if (brk.index >= candles.length) break;
+      const x = this.barIndexToX(brk.index, candles);
       if (x === null || x < 4 || x > chartRight) continue;
 
       ctx.strokeStyle = 'rgba(100, 116, 139, 0.38)';
@@ -2010,11 +2077,10 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
       ctx.stroke();
       ctx.setLineDash([]);
 
-      const tw = ctx.measureText(day).width;
       ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
-      ctx.fillRect(x + 3, 4, tw + 8, 15);
+      ctx.fillRect(x + 3, 4, brk.width + 8, 15);
       ctx.fillStyle = '#475569';
-      ctx.fillText(day, x + 7, 14);
+      ctx.fillText(brk.label, x + 7, 14);
     }
 
     ctx.restore();
