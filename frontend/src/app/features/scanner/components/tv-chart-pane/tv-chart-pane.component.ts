@@ -186,7 +186,7 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
   private chartAbort?: AbortController;
   private cachedDayBreaks: { index: number; label: string; width: number }[] = [];
 
-  constructor(private scannerService: ScannerService, private ngZone: NgZone) { }
+  constructor(private scannerService: ScannerService, private ngZone: NgZone) {}
 
   ngAfterViewInit(): void {
     this.viewReady = true;
@@ -1381,10 +1381,10 @@ export class TvChartPaneComponent implements AfterViewInit, OnChanges, OnDestroy
     this.volumeSeries?.setData(
       this.showVolume && hasVol
         ? list.map((c) => ({
-          time: c.time as UTCTimestamp,
-          value: c.volume || 0,
-          color: c.close >= c.open ? 'rgba(22, 163, 74, 0.65)' : 'rgba(220, 38, 38, 0.65)'
-        }))
+            time: c.time as UTCTimestamp,
+            value: c.volume || 0,
+            color: c.close >= c.open ? 'rgba(22, 163, 74, 0.65)' : 'rgba(220, 38, 38, 0.65)'
+          }))
         : []
     );
 
